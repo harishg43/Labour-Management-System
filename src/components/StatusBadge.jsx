@@ -22,6 +22,9 @@ export function LabourStatusBadge({ status }) {
 }
 
 export function PaymentMethodBadge({ method }) {
+  if (method === 'GPay') {
+    return <span className="badge badge-blue">GPay</span>;
+  }
   if (method === 'UPI') {
     return <span className="badge badge-blue">UPI</span>;
   }

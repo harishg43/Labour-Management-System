@@ -11,6 +11,8 @@
 export const ATTENDANCE_STATUSES = ['Present', 'Half Day', 'Absent'];
 
 export const PAYMENT_METHODS = ['Cash', 'UPI', 'Bank Transfer'];
+export const SALARY_PAYMENT_METHODS = ['GPay', 'Cash'];
+export const PAYMENT_DONE_BY_OPTIONS = ['Me', 'Owner', 'Other Person'];
 
 export const DEFAULT_WORK_CATEGORIES = [
   'Cardamom Harvesting',
@@ -31,6 +33,17 @@ export const DEFAULT_WORK_CATEGORIES = [
 export function roundCurrency(value) {
   const num = Number(value) || 0;
   return Math.round((num + Number.EPSILON) * 100) / 100;
+}
+
+export function getSalaryPaymentAmountError(amount, outstandingBalance) {
+  const paymentAmount = Number(amount);
+  if (!Number.isFinite(paymentAmount) || roundCurrency(paymentAmount) <= 0) {
+    return 'Please enter a payment amount greater than 0.';
+  }
+  if (roundCurrency(paymentAmount) > roundCurrency(Math.max(0, outstandingBalance))) {
+    return 'Payment amount cannot exceed the outstanding salary balance.';
+  }
+  return null;
 }
 
 /**

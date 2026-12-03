@@ -368,6 +368,9 @@ export async function createSalaryPayment(payload) {
       amount: Number(payload.amount),
       payment_date: payload.payment_date,
       payment_method: payload.payment_method,
+      payment_done_by: payload.payment_done_by || null,
+      other_person_name: payload.other_person_name || null,
+      screenshot_path: payload.screenshot_path || null,
       week_start: payload.week_start || null,
       week_end: payload.week_end || null,
       notes: (payload.notes || '').trim(),
@@ -388,6 +391,9 @@ export async function updateSalaryPayment(id, payload) {
       amount: Number(payload.amount),
       payment_date: payload.payment_date,
       payment_method: payload.payment_method,
+      payment_done_by: payload.payment_done_by || null,
+      other_person_name: payload.other_person_name || null,
+      screenshot_path: payload.screenshot_path || null,
       week_start: payload.week_start || null,
       week_end: payload.week_end || null,
       notes: (payload.notes || '').trim(),
@@ -397,6 +403,62 @@ export async function updateSalaryPayment(id, payload) {
     .single();
   if (error) throw error;
   return data;
+}
+
+const PAYMENT_SCREENSHOT_BUCKET = 'salary-payment-screenshots';
+const PAYMENT_SCREENSHOT_TYPES = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+};
+
+export async function uploadSalaryPaymentScreenshot(file) {
+  assertClient();
+  const extension = PAYMENT_SCREENSHOT_TYPES[file?.type];
+  if (!extension) {
+    throw new Error('Choose a PNG, JPG, JPEG, or WEBP payment screenshot.');
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error('The payment screenshot must be 5 MB or smaller.');
+  }
+
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError) throw userError;
+  if (!userData?.user) {
+    throw new Error('Sign in as an administrator to upload payment screenshots.');
+  }
+
+  const path = `${userData.user.id}/${crypto.randomUUID()}.${extension}`;
+  const { data, error } = await supabase.storage
+    .from(PAYMENT_SCREENSHOT_BUCKET)
+    .upload(path, file, {
+      cacheControl: '3600',
+      contentType: file.type,
+      upsert: false,
+    });
+  if (error) throw error;
+  return data.path;
+}
+
+export async function createSalaryPaymentScreenshotUrl(path) {
+  assertClient();
+  if (!path) throw new Error('No payment screenshot is available.');
+
+  const { data, error } = await supabase.storage
+    .from(PAYMENT_SCREENSHOT_BUCKET)
+    .createSignedUrl(path, 600);
+  if (error) throw error;
+  return data.signedUrl;
+}
+
+export async function removeSalaryPaymentScreenshot(path) {
+  assertClient();
+  if (!path) return;
+
+  const { error } = await supabase.storage
+    .from(PAYMENT_SCREENSHOT_BUCKET)
+    .remove([path]);
+  if (error) throw error;
 }
 
 export async function deleteSalaryPayment(id) {

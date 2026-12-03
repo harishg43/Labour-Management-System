@@ -3,6 +3,7 @@ import {
   calculateAttendanceSalary,
   summarizeAttendance,
   calculateLabourSalaryLedger,
+  getSalaryPaymentAmountError,
 } from '../calculations';
 import {
   getSundayToSaturdayWeek,
@@ -20,6 +21,17 @@ vi.mock('xlsx', async (importOriginal) => {
 });
 
 describe('Salary Calculation Business Rules', () => {
+  it('accepts partial payments up to the outstanding salary and rejects invalid amounts', () => {
+    expect(getSalaryPaymentAmountError(25, 100)).toBeNull();
+    expect(getSalaryPaymentAmountError(100, 100)).toBeNull();
+    expect(getSalaryPaymentAmountError(100.01, 100)).toBe(
+      'Payment amount cannot exceed the outstanding salary balance.'
+    );
+    expect(getSalaryPaymentAmountError(0, 100)).toBe(
+      'Please enter a payment amount greater than 0.'
+    );
+  });
+
   it('calculates Present (100%), Half Day (50%), and Absent (0) for daily salary ₹700', () => {
     expect(calculateAttendanceSalary('Present', 700)).toBe(700);
     expect(calculateAttendanceSalary('Half Day', 700)).toBe(350);

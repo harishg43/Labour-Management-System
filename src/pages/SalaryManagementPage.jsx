@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Wallet,
@@ -18,6 +18,9 @@ import {
   createSalaryPayment,
   updateSalaryPayment,
   deleteSalaryPayment,
+  uploadSalaryPaymentScreenshot,
+  createSalaryPaymentScreenshotUrl,
+  removeSalaryPaymentScreenshot,
 } from '../services/api';
 import { useToast } from '../contexts/ToastContext';
 import Modal from '../components/Modal';
@@ -27,12 +30,18 @@ import { PaymentMethodBadge } from '../components/StatusBadge';
 import { formatCurrency, formatCurrencyPDF } from '../utils/formatters';
 import { addDaysISO, formatDisplayDate, getSundayToSaturdayWeek, toISODate } from '../utils/dateUtils';
 import {
-  PAYMENT_METHODS,
+  SALARY_PAYMENT_METHODS,
+  PAYMENT_DONE_BY_OPTIONS,
   calculateLabourSalaryLedger,
   calculateAttendanceSalary,
+  getSalaryPaymentAmountError,
   roundCurrency,
 } from '../utils/calculations';
 import { exportTableToPDF, exportRowsToExcel, exportSalaryPaymentReceiptPDF } from '../utils/exportReports';
+
+const PAYMENT_SCREENSHOT_MAX_SIZE = 5 * 1024 * 1024;
+const PAYMENT_SCREENSHOT_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const PAYMENT_SCREENSHOT_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp'];
 
 export default function SalaryManagementPage() {
   const toast = useToast();
@@ -55,11 +64,23 @@ export default function SalaryManagementPage() {
     amount: '',
     payment_date: toISODate(),
     payment_method: 'Cash',
+    payment_done_by: 'Me',
+    other_person_name: '',
     week_start: getSundayToSaturdayWeek(toISODate()).startDate,
     week_end: getSundayToSaturdayWeek(toISODate()).endDate,
     notes: '',
   });
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+  const savingRef = useRef(false);
+  const [screenshotFile, setScreenshotFile] = useState(null);
+  const [screenshotPreviewUrl, setScreenshotPreviewUrl] = useState('');
+  const [existingScreenshotPath, setExistingScreenshotPath] = useState('');
+  const [removeExistingScreenshot, setRemoveExistingScreenshot] = useState(false);
+  const [uploadingScreenshot, setUploadingScreenshot] = useState(false);
+  const [screenshotDialog, setScreenshotDialog] = useState(null);
+  const [viewingScreenshotId, setViewingScreenshotId] = useState(null);
+  const screenshotInputRef = useRef(null);
 
   const [confirmDelete, setConfirmDelete] = useState({ open: false, payment: null });
   const [deleting, setDeleting] = useState(false);
@@ -87,6 +108,11 @@ export default function SalaryManagementPage() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (!screenshotPreviewUrl) return undefined;
+    return () => URL.revokeObjectURL(screenshotPreviewUrl);
+  }, [screenshotPreviewUrl]);
 
   // Keep manually entered names as separate ledger identities unless explicitly linked.
   const labourerLedgers = useMemo(() => {
@@ -152,36 +178,26 @@ export default function SalaryManagementPage() {
     };
   }, [labourerLedgers]);
 
-  const openNewPayment = (preselectedPerson = '') => {
-    const selectedLabourer = labourers.find((item) => item.id === preselectedPerson);
-    const firstId = selectedLabourer?.id || (!preselectedPerson ? labourers[0]?.id || '' : '');
-    const firstName = selectedLabourer?.name ||
-      (typeof preselectedPerson === 'string' && preselectedPerson ? preselectedPerson : labourers[0]?.name || '');
-    const week = getSundayToSaturdayWeek(toISODate());
-    const matchesPerson = (row) => firstId
-      ? row.labourer_id === firstId
-      : !row.labourer_id && (row.labourer_name || row.labourers?.name || '').trim().toLowerCase() === firstName.trim().toLowerCase();
-    const weekRows = attendance.filter((row) =>
-      matchesPerson(row) && row.attendance_date >= week.startDate && row.attendance_date <= week.endDate
-    );
-    const earned = roundCurrency(weekRows.reduce((sum, row) =>
-      sum + Number(row.earned_salary ?? calculateAttendanceSalary(row.status, row.daily_salary_snapshot)), 0
-    ));
-    const weekAdvances = advances.filter((row) =>
-      matchesPerson(row) && row.advance_date >= week.startDate && row.advance_date <= week.endDate
-    ).reduce((sum, row) => sum + Number(row.amount || 0), 0);
-    const weekPaid = payments.filter((row) =>
-      matchesPerson(row) &&
-      (row.week_start || getSundayToSaturdayWeek(row.payment_date).startDate) === week.startDate
-    ).reduce((sum, row) => sum + Number(row.amount || 0), 0);
-    const defaultRemaining = Math.max(0, roundCurrency(earned - weekAdvances - weekPaid));
+  const openNewPayment = (preselectedLabourerId = '') => {
+    const selectedLabourer = labourers.find((item) => item.id === preselectedLabourerId);
+    const today = toISODate();
+    const week = getSundayToSaturdayWeek(today);
+    const ledger = labourerLedgers.find((person) => person.id === selectedLabourer?.id);
     setEditingPayment(null);
+    setFormError('');
+    setScreenshotFile(null);
+    setScreenshotPreviewUrl('');
+    setExistingScreenshotPath('');
+    setRemoveExistingScreenshot(false);
+    if (screenshotInputRef.current) screenshotInputRef.current.value = '';
     setForm({
-      labourer_id: firstId || '',
-      labourer_name: firstName,
-      amount: defaultRemaining ? String(defaultRemaining) : '',
-      payment_date: toISODate(),
+      labourer_id: selectedLabourer?.id || '',
+      labourer_name: selectedLabourer?.name || '',
+      amount: ledger?.pendingSalary ? String(ledger.pendingSalary) : '',
+      payment_date: today,
       payment_method: 'Cash',
+      payment_done_by: 'Me',
+      other_person_name: '',
       week_start: week.startDate,
       week_end: week.endDate,
       notes: '',
@@ -191,12 +207,20 @@ export default function SalaryManagementPage() {
 
   const openEditPayment = (p) => {
     setEditingPayment(p);
+    setFormError('');
+    setScreenshotFile(null);
+    setScreenshotPreviewUrl('');
+    setExistingScreenshotPath(p.screenshot_path || '');
+    setRemoveExistingScreenshot(false);
+    if (screenshotInputRef.current) screenshotInputRef.current.value = '';
     setForm({
       labourer_id: p.labourer_id,
       labourer_name: p.labourer_name || p.labourers?.name || '',
       amount: String(p.amount),
       payment_date: p.payment_date,
       payment_method: p.payment_method,
+      payment_done_by: p.payment_done_by || '',
+      other_person_name: p.other_person_name || '',
       week_start: p.week_start || getSundayToSaturdayWeek(p.payment_date).startDate,
       week_end: p.week_end || getSundayToSaturdayWeek(p.payment_date).endDate,
       notes: p.notes || '',
@@ -204,40 +228,144 @@ export default function SalaryManagementPage() {
     setModalOpen(true);
   };
 
+  const closePaymentModal = () => {
+    if (savingRef.current) return;
+    setModalOpen(false);
+    setScreenshotFile(null);
+    setScreenshotPreviewUrl('');
+    setRemoveExistingScreenshot(false);
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!form.labourer_name.trim()) {
-      toast.error('Enter a labour name.');
+    if (savingRef.current) return;
+
+    const registeredLabourer = labourers.find((item) => item.id === form.labourer_id);
+    const isLegacyManualEdit = Boolean(editingPayment && !editingPayment.labourer_id);
+    if (!registeredLabourer && !isLegacyManualEdit) {
+      setFormError('Select a registered labourer.');
       return;
     }
-    const amt = Number(form.amount);
-    if (Number.isNaN(amt) || amt <= 0) {
-      toast.error('Please enter a payment amount greater than 0.');
+    if (!form.payment_date) {
+      setFormError('Select a payment date.');
       return;
     }
 
+    const editingSameLabourer = Boolean(
+      editingPayment && (editingPayment.labourer_id || '') === (form.labourer_id || '')
+    );
+    const availableBalance = roundCurrency(
+      (selectedFormLedger?.remainingSalary || 0) +
+        (editingSameLabourer ? Number(editingPayment.amount || 0) : 0)
+    );
+    const amountError = getSalaryPaymentAmountError(form.amount, availableBalance);
+    if (amountError) {
+      setFormError(amountError);
+      return;
+    }
+
+    const isUnchangedLegacyMethod = Boolean(
+      editingPayment &&
+        editingPayment.payment_method === form.payment_method &&
+        !SALARY_PAYMENT_METHODS.includes(form.payment_method)
+    );
+    if (!SALARY_PAYMENT_METHODS.includes(form.payment_method) && !isUnchangedLegacyMethod) {
+      setFormError('Choose GPay / Google Pay or Cash.');
+      return;
+    }
+    const isUnchangedLegacyDoneBy = Boolean(
+      editingPayment && !editingPayment.payment_done_by && !form.payment_done_by
+    );
+    if (!PAYMENT_DONE_BY_OPTIONS.includes(form.payment_done_by) && !isUnchangedLegacyDoneBy) {
+      setFormError('Select who completed the payment.');
+      return;
+    }
+    if (
+      form.payment_done_by === 'Other Person' &&
+      !form.other_person_name.trim()
+    ) {
+      setFormError('Enter the name of the person who completed the payment.');
+      return;
+    }
+
+    const previousScreenshotPath = editingPayment?.screenshot_path || existingScreenshotPath;
+    if (
+      form.payment_method === 'GPay' &&
+      !screenshotFile &&
+      (!previousScreenshotPath || removeExistingScreenshot)
+    ) {
+      setFormError('Upload a payment screenshot for GPay transactions.');
+      return;
+    }
+
+    savingRef.current = true;
     setSaving(true);
+    setFormError('');
+    let uploadedScreenshotPath = '';
+    let paymentSaved = false;
+    let screenshotPathToSave = null;
     try {
-      if (editingPayment) {
-        await updateSalaryPayment(editingPayment.id, {
-          ...form,
-          labourer_name: form.labourer_name.trim(),
-          week_end: addDaysISO(form.week_start, 6),
-        });
-        toast.success('Salary payment updated.');
-      } else {
-        await createSalaryPayment({
-          ...form,
-          labourer_name: form.labourer_name.trim(),
-          week_end: addDaysISO(form.week_start, 6),
-        });
-        toast.success('Salary payment recorded.');
+      if (form.payment_method === 'GPay') {
+        if (screenshotFile) {
+          setUploadingScreenshot(true);
+          uploadedScreenshotPath = await uploadSalaryPaymentScreenshot(screenshotFile);
+          setUploadingScreenshot(false);
+          screenshotPathToSave = uploadedScreenshotPath;
+        } else if (previousScreenshotPath && !removeExistingScreenshot) {
+          screenshotPathToSave = previousScreenshotPath;
+        }
       }
+
+      const payload = {
+        ...form,
+        labourer_id: registeredLabourer?.id || null,
+        labourer_name: registeredLabourer?.name || form.labourer_name.trim(),
+        amount: roundCurrency(Number(form.amount)),
+        payment_done_by: form.payment_done_by || null,
+        other_person_name:
+          form.payment_done_by === 'Other Person' ? form.other_person_name.trim() : null,
+        screenshot_path: screenshotPathToSave,
+        week_end: addDaysISO(form.week_start, 6),
+      };
+      if (editingPayment) {
+        await updateSalaryPayment(editingPayment.id, payload);
+      } else {
+        await createSalaryPayment(payload);
+      }
+      paymentSaved = true;
       setModalOpen(false);
+      setScreenshotFile(null);
+      setScreenshotPreviewUrl('');
+      setRemoveExistingScreenshot(false);
+      toast.success(
+        `Salary payment of ${formatCurrency(payload.amount)} saved successfully.`
+      );
+      if (previousScreenshotPath && previousScreenshotPath !== screenshotPathToSave) {
+        try {
+          await removeSalaryPaymentScreenshot(previousScreenshotPath);
+        } catch (cleanupError) {
+          toast.error(
+            `Payment saved, but the previous screenshot could not be removed: ${cleanupError.message}`
+          );
+        }
+      }
       await loadAll();
     } catch (err) {
-      toast.error(err.message || 'Could not save salary payment.');
+      if (uploadedScreenshotPath && !paymentSaved) {
+        try {
+          await removeSalaryPaymentScreenshot(uploadedScreenshotPath);
+        } catch (cleanupError) {
+          toast.error(
+            `Payment was not saved and the uploaded screenshot could not be removed: ${cleanupError.message}`
+          );
+        }
+      }
+      const message = err.message || 'Could not save salary payment.';
+      setFormError(message);
+      toast.error(message);
     } finally {
+      setUploadingScreenshot(false);
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -248,6 +376,15 @@ export default function SalaryManagementPage() {
     try {
       await deleteSalaryPayment(confirmDelete.payment.id);
       toast.success('Salary payment deleted.');
+      if (confirmDelete.payment.screenshot_path) {
+        try {
+          await removeSalaryPaymentScreenshot(confirmDelete.payment.screenshot_path);
+        } catch (cleanupError) {
+          toast.error(
+            `Payment deleted, but its screenshot could not be removed: ${cleanupError.message}`
+          );
+        }
+      }
       setConfirmDelete({ open: false, payment: null });
       await loadAll();
     } catch (err) {
@@ -261,13 +398,15 @@ export default function SalaryManagementPage() {
     exportTableToPDF({
       title: 'Cardamom Estate - Salary Payment History',
       subtitle: `Total Payments: ${filteredPayments.length}`,
-      columns: ['Week', 'Date', 'Labour Name', 'Method', 'Amount', 'Notes'],
+      columns: ['Week', 'Date', 'Labour Name', 'Method', 'Amount', 'Payment Done By', 'Other Person', 'Notes'],
       rows: filteredPayments.map((p) => [
         p.week_start ? `${formatDisplayDate(p.week_start)} – ${formatDisplayDate(p.week_end)}` : '-',
         formatDisplayDate(p.payment_date),
         p.labourer_name || p.labourers?.name || '-',
         p.payment_method,
         formatCurrencyPDF(p.amount),
+        p.payment_done_by || '-',
+        p.other_person_name || '-',
         p.notes || '-',
       ]),
       filename: `salary-payments-${toISODate()}.pdf`,
@@ -284,6 +423,8 @@ export default function SalaryManagementPage() {
         'Labour Name': p.labourer_name || p.labourers?.name || '',
         'Payment Method': p.payment_method,
         'Amount (INR)': Number(p.amount),
+        'Payment Done By': p.payment_done_by || '',
+        'Other Person Name': p.other_person_name || '',
         Notes: p.notes || '',
       })),
       filename: `salary-payments-${toISODate()}.xlsx`,
@@ -294,8 +435,91 @@ export default function SalaryManagementPage() {
   const selectedFormLedger = labourerLedgers.find((person) =>
     form.labourer_id
       ? person.id === form.labourer_id
-      : person.manualKey && person.name.trim().toLowerCase() === form.labourer_name.trim().toLowerCase()
+      : editingPayment &&
+        !editingPayment.labourer_id &&
+        person.manualKey &&
+        person.name.trim().toLowerCase() === form.labourer_name.trim().toLowerCase()
   );
+  const isUnchangedLegacyDoneBy = Boolean(
+    editingPayment && !editingPayment.payment_done_by && !form.payment_done_by
+  );
+
+  const paymentAvailableBalance = roundCurrency(
+    Math.max(
+      0,
+      (selectedFormLedger?.remainingSalary || 0) +
+      (editingPayment && (editingPayment.labourer_id || '') === (form.labourer_id || '')
+        ? Number(editingPayment.amount || 0)
+        : 0)
+    )
+  );
+  const selectedPreviouslyPaid = roundCurrency(
+    Math.max(
+      0,
+      (selectedFormLedger?.totalPaid || 0) -
+        (editingPayment && (editingPayment.labourer_id || '') === (form.labourer_id || '')
+          ? Number(editingPayment.amount || 0)
+          : 0)
+    )
+  );
+  const paymentRemainingBalance = roundCurrency(
+    paymentAvailableBalance - (Number(form.amount) || 0)
+  );
+  const hasScreenshotForPayment = Boolean(
+    screenshotFile || (existingScreenshotPath && !removeExistingScreenshot)
+  );
+
+  const updateFormField = (field, value) => {
+    setForm((current) => ({ ...current, [field]: value }));
+    setFormError('');
+  };
+
+  const handleScreenshotSelection = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const extension = file.name.split('.').pop()?.toLowerCase();
+    if (
+      !PAYMENT_SCREENSHOT_MIME_TYPES.includes(file.type) ||
+      !PAYMENT_SCREENSHOT_EXTENSIONS.includes(extension)
+    ) {
+      setFormError('Choose a PNG, JPG, JPEG, or WEBP payment screenshot.');
+      event.target.value = '';
+      return;
+    }
+    if (file.size > PAYMENT_SCREENSHOT_MAX_SIZE) {
+      setFormError('The payment screenshot must be 5 MB or smaller.');
+      event.target.value = '';
+      return;
+    }
+
+    setScreenshotFile(file);
+    setScreenshotPreviewUrl(URL.createObjectURL(file));
+    setRemoveExistingScreenshot(false);
+    setFormError('');
+  };
+
+  const handleRemoveSelectedScreenshot = () => {
+    setScreenshotFile(null);
+    setScreenshotPreviewUrl('');
+    if (screenshotInputRef.current) screenshotInputRef.current.value = '';
+    setFormError('');
+  };
+
+  const handleViewScreenshot = async (payment) => {
+    setViewingScreenshotId(payment.id);
+    try {
+      const signedUrl = await createSalaryPaymentScreenshotUrl(payment.screenshot_path);
+      setScreenshotDialog({
+        url: signedUrl,
+        labourerName: payment.labourer_name || payment.labourers?.name || 'Labourer',
+      });
+    } catch (err) {
+      toast.error(err.message || 'Could not open the payment screenshot.');
+    } finally {
+      setViewingScreenshotId(null);
+    }
+  };
 
   const getWeekLedger = (labourerId, weekStart, excludingPaymentId = null, labourerName = '') => {
     const week = getSundayToSaturdayWeek(weekStart);
@@ -323,10 +547,6 @@ export default function SalaryManagementPage() {
       remaining: roundCurrency(earned - weekAdvances - weekPaid),
     };
   };
-
-  const selectedWeekLedger = form.labourer_name && form.week_start
-    ? getWeekLedger(form.labourer_id, form.week_start, editingPayment?.id, form.labourer_name)
-    : null;
 
   const downloadReceipt = (payment) => {
     const period = payment.week_start
@@ -378,9 +598,10 @@ export default function SalaryManagementPage() {
             type="button"
             className="btn btn-primary"
             onClick={() => openNewPayment()}
+            disabled={loading || labourers.length === 0}
           >
             <Plus size={16} />
-            Record Salary Payment
+            Add Payment
           </button>
         </div>
       </div>
@@ -482,7 +703,8 @@ export default function SalaryManagementPage() {
                           <button
                             type="button"
                             className="btn btn-sm btn-soft"
-                            onClick={() => openNewPayment(l.id || l.name)}
+                            onClick={() => openNewPayment(l.id)}
+                            disabled={!l.id || l.pendingSalary <= 0}
                           >
                             Pay Salary
                           </button>
@@ -500,9 +722,7 @@ export default function SalaryManagementPage() {
             <div className="card-header">
               <div>
                 <h3 className="card-title">Salary Payment History</h3>
-                <p className="card-subtitle">
-                  {filteredPayments.length} recorded payment transactions
-                </p>
+                <p className="card-subtitle">{filteredPayments.length} recorded payment transactions</p>
               </div>
             </div>
             <div className="filter-bar">
@@ -550,7 +770,7 @@ export default function SalaryManagementPage() {
             {filteredPayments.length === 0 ? (
               <div className="empty-state">
                 <h3>No salary payments found</h3>
-                <p>Click &ldquo;Record Salary Payment&rdquo; to log a salary payout.</p>
+                <p>Click &ldquo;Add Payment&rdquo; to log a salary payout.</p>
               </div>
             ) : (
               <div className="table-responsive">
@@ -562,7 +782,10 @@ export default function SalaryManagementPage() {
                       <th>Labourer</th>
                       <th>Method</th>
                       <th className="text-right">Amount</th>
+                      <th>Payment Done By</th>
+                      <th>Other Person Name</th>
                       <th>Notes</th>
+                      <th>Screenshot</th>
                       <th className="text-right">Actions</th>
                     </tr>
                   </thead>
@@ -580,7 +803,23 @@ export default function SalaryManagementPage() {
                         <td className="text-right">
                           <strong>{formatCurrency(p.amount)}</strong>
                         </td>
+                        <td>{p.payment_done_by || '—'}</td>
+                        <td>{p.payment_done_by === 'Other Person' ? p.other_person_name || '—' : '—'}</td>
                         <td style={{ color: 'var(--text-secondary)' }}>{p.notes || '-'}</td>
+                        <td>
+                          {p.payment_method === 'GPay' && p.screenshot_path ? (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-soft"
+                              onClick={() => handleViewScreenshot(p)}
+                              disabled={viewingScreenshotId === p.id}
+                            >
+                              {viewingScreenshotId === p.id ? 'Loading...' : 'View Screenshot'}
+                            </button>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
                         <td className="text-right">
                           <div className="row-actions">
                             <button
@@ -625,7 +864,7 @@ export default function SalaryManagementPage() {
                           )
                         )}
                       </td>
-                      <td colSpan={2} />
+                      <td colSpan={5} />
                     </tr>
                   </tfoot>
                 </table>
@@ -638,14 +877,14 @@ export default function SalaryManagementPage() {
       {/* Record / Edit Payment Modal */}
       <Modal
         isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editingPayment ? 'Edit Salary Payment' : 'Record Salary Payment'}
+        onClose={closePaymentModal}
+        title={editingPayment ? 'Edit Salary Payment' : 'Add Payment'}
         footer={
           <>
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => setModalOpen(false)}
+              onClick={closePaymentModal}
               disabled={saving}
             >
               Cancel
@@ -654,9 +893,15 @@ export default function SalaryManagementPage() {
               type="submit"
               form="salary-payment-form"
               className="btn btn-primary"
-              disabled={saving}
+              disabled={saving || (!labourers.length && !editingPayment)}
             >
-              {saving ? 'Saving...' : editingPayment ? 'Update Payment' : 'Save Payment'}
+              {saving
+                ? uploadingScreenshot
+                  ? 'Uploading screenshot...'
+                  : 'Saving...'
+                : editingPayment
+                ? 'Update Payment'
+                : 'Save Payment'}
             </button>
           </>
         }
@@ -666,98 +911,41 @@ export default function SalaryManagementPage() {
             <label className="form-label">
               Labour Name <span className="required">*</span>
             </label>
-            <input
+            <select
               className="form-control"
-              list="salary-labour-suggestions"
-              value={form.labourer_name}
-              onChange={(e) => {
-                const name = e.target.value;
-                const linkedLabourer = labourers.find((item) => item.id === form.labourer_id);
-                const nextId = linkedLabourer?.name.trim().toLowerCase() === name.trim().toLowerCase() ||
-                  name.trim().toLowerCase() === form.labourer_name.trim().toLowerCase()
-                  ? linkedLabourer?.id || form.labourer_id
-                  : '';
-                const weeklyLedger = getWeekLedger(nextId, form.week_start, editingPayment?.id, name);
+              value={form.labourer_id || ''}
+              onChange={(event) => {
+                const labourer = labourers.find((item) => item.id === event.target.value);
+                const ledger = labourerLedgers.find((person) => person.id === labourer?.id);
                 setForm({
                   ...form,
-                  labourer_id: nextId,
-                  labourer_name: name,
-                  amount: !editingPayment && weeklyLedger.remaining > 0 ? String(weeklyLedger.remaining) : form.amount,
+                  labourer_id: labourer?.id || '',
+                  labourer_name: labourer?.name || (editingPayment?.labourer_id ? '' : form.labourer_name),
+                  amount: editingPayment
+                    ? form.amount
+                    : ledger?.pendingSalary
+                    ? String(ledger.pendingSalary)
+                    : '',
                 });
+                setFormError('');
               }}
-              required
-              autoComplete="off"
-            />
-            <datalist id="salary-labour-suggestions">
-              {[...new Set([
-                ...labourers.map((item) => item.name),
-                ...attendance.map((item) => item.labourer_name || item.labourers?.name),
-                ...advances.map((item) => item.labourer_name || item.labourers?.name),
-              ].filter(Boolean))].map((name) => <option key={name} value={name} />)}
-            </datalist>
-            <label className="form-label" style={{ marginTop: 10 }}>Link to labour profile (optional)</label>
-            <select className="form-control" value={form.labourer_id} onChange={(event) => {
-              const profile = labourers.find((item) => item.id === event.target.value);
-              const weeklyLedger = profile
-                ? getWeekLedger(profile.id, form.week_start, editingPayment?.id, profile.name)
-                : null;
-              setForm({
-                ...form,
-                labourer_id: profile?.id || '',
-                labourer_name: profile?.name || form.labourer_name,
-                amount: !editingPayment && weeklyLedger?.remaining > 0
-                  ? String(weeklyLedger.remaining)
-                  : form.amount,
-              });
-            }}>
-              <option value="">Keep as manually entered name</option>
-              {labourers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              required={!editingPayment}
+              disabled={Boolean(editingPayment && !editingPayment.labourer_id)}
+            >
+              <option value="">
+                {editingPayment && !editingPayment.labourer_id
+                  ? `${form.labourer_name} (historical manual entry)`
+                  : 'Select a registered labourer'}
+              </option>
+              {labourers.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} ({item.labour_code})
+                </option>
+              ))}
             </select>
             {selectedFormLedger && (
               <span className="form-hint">
-                Earned: {formatCurrency(selectedFormLedger.totalEarned)} | Advances:{' '}
-                {formatCurrency(selectedFormLedger.totalAdvances)} | Paid:{' '}
-                {formatCurrency(selectedFormLedger.totalPaid)} |{' '}
-                <strong>
-                  Remaining: {formatCurrency(selectedFormLedger.remainingSalary)}
-                </strong>
-              </span>
-            )}
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Salary Week (Sunday)</label>
-            <input
-              type="date"
-              className="form-control"
-              value={form.week_start}
-              onChange={(event) => {
-                const week = getSundayToSaturdayWeek(event.target.value);
-                const next = {
-                  ...form,
-                  week_start: week.startDate,
-                  week_end: week.endDate,
-                };
-                const weeklyLedger = getWeekLedger(form.labourer_id, week.startDate, editingPayment?.id, form.labourer_name);
-                setForm({
-                  ...next,
-                  amount: editingPayment ? form.amount : String(Math.max(0, weeklyLedger.remaining)),
-                });
-              }}
-            />
-            <span className="form-hint">
-              Sunday {formatDisplayDate(form.week_start)} to Saturday {formatDisplayDate(form.week_end)}
-            </span>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Remaining after this payment</label>
-            <div className="form-control" aria-live="polite">
-              {formatCurrency((selectedWeekLedger?.remaining || 0) - Number(form.amount || 0))}
-            </div>
-            {selectedWeekLedger && (
-              <span className="form-hint">
-                Earned {formatCurrency(selectedWeekLedger.earned)} − advances {formatCurrency(selectedWeekLedger.advances)} − previously paid {formatCurrency(selectedWeekLedger.paid)}
+                Pending salary: <strong>{formatCurrency(selectedFormLedger.pendingSalary)}</strong>
               </span>
             )}
           </div>
@@ -768,14 +956,18 @@ export default function SalaryManagementPage() {
             </label>
             <input
               type="number"
-              min="1"
+              min="0.01"
               step="0.01"
+              max={paymentAvailableBalance}
               className="form-control"
               placeholder="e.g. 3500"
               value={form.amount}
-              onChange={(e) => setForm({ ...form, amount: e.target.value })}
+              onChange={(e) => updateFormField('amount', e.target.value)}
               required
             />
+            <span className="form-hint">
+              Outstanding: {formatCurrency(paymentAvailableBalance)}
+            </span>
           </div>
 
           <div className="form-group">
@@ -786,27 +978,166 @@ export default function SalaryManagementPage() {
               type="date"
               className="form-control"
               value={form.payment_date}
-              onChange={(e) => setForm({ ...form, payment_date: e.target.value })}
+              onChange={(e) => {
+                const date = e.target.value;
+                const week = getSundayToSaturdayWeek(date);
+                setForm({
+                  ...form,
+                  payment_date: date,
+                  week_start: week.startDate,
+                  week_end: week.endDate,
+                });
+                setFormError('');
+              }}
               required
             />
           </div>
 
-          <div className="form-group full-width">
+          <div className="form-group">
             <label className="form-label">
               Payment Method <span className="required">*</span>
             </label>
             <select
               className="form-control"
               value={form.payment_method}
-              onChange={(e) => setForm({ ...form, payment_method: e.target.value })}
+              onChange={(e) => updateFormField('payment_method', e.target.value)}
+              required
             >
-              {PAYMENT_METHODS.map((m) => (
+              {editingPayment &&
+                !SALARY_PAYMENT_METHODS.includes(form.payment_method) && (
+                  <option value={form.payment_method}>
+                    {form.payment_method} (historical)
+                  </option>
+                )}
+              {SALARY_PAYMENT_METHODS.map((m) => (
                 <option key={m} value={m}>
-                  {m}
+                  {m === 'GPay' ? 'GPay / Google Pay' : m}
                 </option>
               ))}
             </select>
           </div>
+
+          {form.payment_method === 'GPay' && (
+            <div className="form-group full-width">
+              <label className="form-label">
+                Upload Payment Screenshot <span className="required">*</span>
+              </label>
+              <input
+                ref={screenshotInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+                className="form-control"
+                onChange={handleScreenshotSelection}
+                disabled={saving}
+                required={!hasScreenshotForPayment}
+              />
+              <span className="form-hint">
+                PNG, JPG, JPEG, or WEBP; maximum file size 5 MB.
+              </span>
+              {screenshotPreviewUrl && (
+                <div style={{ marginTop: 10 }}>
+                  <img
+                    src={screenshotPreviewUrl}
+                    alt="Selected payment screenshot preview"
+                    style={{
+                      display: 'block',
+                      width: '100%',
+                      maxHeight: 260,
+                      objectFit: 'contain',
+                      borderRadius: 8,
+                      border: '1px solid var(--border-color)',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-secondary"
+                    style={{ marginTop: 8 }}
+                    onClick={handleRemoveSelectedScreenshot}
+                    disabled={saving}
+                  >
+                    Remove selected screenshot
+                  </button>
+                </div>
+              )}
+              {!screenshotPreviewUrl &&
+                existingScreenshotPath &&
+                !removeExistingScreenshot && (
+                  <div className="row-actions" style={{ marginTop: 8 }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-soft"
+                      disabled={viewingScreenshotId === 'current-payment'}
+                      onClick={() =>
+                        handleViewScreenshot({
+                          id: 'current-payment',
+                          screenshot_path: existingScreenshotPath,
+                          labourer_name: form.labourer_name,
+                        })
+                      }
+                    >
+                      {viewingScreenshotId === 'current-payment'
+                        ? 'Loading...'
+                        : 'View current screenshot'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-secondary"
+                      onClick={() => {
+                        setRemoveExistingScreenshot(true);
+                        setFormError('');
+                      }}
+                      disabled={saving}
+                    >
+                      Remove current screenshot
+                    </button>
+                  </div>
+                )}
+              {removeExistingScreenshot && !screenshotFile && (
+                <span className="form-hint" role="status">
+                  Current screenshot will be removed. Upload a replacement for GPay.
+                </span>
+              )}
+            </div>
+          )}
+
+          <div className="form-group">
+            <label className="form-label">
+              Payment Done By <span className="required">*</span>
+            </label>
+            <select
+              className="form-control"
+              value={form.payment_done_by}
+              onChange={(e) => {
+                setForm({
+                  ...form,
+                  payment_done_by: e.target.value,
+                  other_person_name: e.target.value === 'Other Person' ? form.other_person_name : '',
+                });
+                setFormError('');
+              }}
+              required={!isUnchangedLegacyDoneBy}
+            >
+              {isUnchangedLegacyDoneBy && <option value="">Not recorded (historical)</option>}
+              {PAYMENT_DONE_BY_OPTIONS.map((person) => (
+                <option key={person} value={person}>{person}</option>
+              ))}
+            </select>
+          </div>
+
+          {form.payment_done_by === 'Other Person' && (
+            <div className="form-group full-width">
+              <label className="form-label">
+                Person Name <span className="required">*</span>
+              </label>
+              <input
+                type="text"
+                className="form-control"
+                value={form.other_person_name}
+                onChange={(e) => updateFormField('other_person_name', e.target.value)}
+                required
+              />
+            </div>
+          )}
 
           <div className="form-group full-width">
             <label className="form-label">Notes</label>
@@ -814,10 +1145,84 @@ export default function SalaryManagementPage() {
               className="form-control"
               placeholder="e.g. Weekly settlement for Nov week 4"
               value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+              onChange={(e) => updateFormField('notes', e.target.value)}
             />
           </div>
+
+          <div className="form-group full-width">
+            <div className="card" style={{ padding: 14, background: 'var(--bg-muted)' }}>
+              <div className="form-grid">
+                <div>
+                  <span className="form-hint">Total earned salary</span>
+                  <strong style={{ display: 'block' }}>
+                    {formatCurrency(selectedFormLedger?.totalEarned || 0)}
+                  </strong>
+                </div>
+                <div>
+                  <span className="form-hint">Advances deducted</span>
+                  <strong style={{ display: 'block' }}>
+                    {formatCurrency(selectedFormLedger?.totalAdvances || 0)}
+                  </strong>
+                </div>
+                <div>
+                  <span className="form-hint">Previously paid</span>
+                  <strong style={{ display: 'block' }}>
+                    {formatCurrency(selectedPreviouslyPaid)}
+                  </strong>
+                </div>
+                <div>
+                  <span className="form-hint">Current payment</span>
+                  <strong style={{ display: 'block' }}>
+                    {formatCurrency(Number(form.amount) || 0)}
+                  </strong>
+                </div>
+                <div>
+                  <span className="form-hint">Remaining after payment</span>
+                  <strong style={{ display: 'block' }}>
+                    {formatCurrency(paymentRemainingBalance)}
+                  </strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {formError && (
+            <p className="form-group full-width" role="alert" style={{ color: '#b91c1c', margin: 0 }}>
+              {formError}
+            </p>
+          )}
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(screenshotDialog)}
+        onClose={() => setScreenshotDialog(null)}
+        title={`Payment Screenshot — ${screenshotDialog?.labourerName || ''}`}
+        size="lg"
+      >
+        {screenshotDialog && (
+          <div>
+            <img
+              src={screenshotDialog.url}
+              alt={`Payment screenshot for ${screenshotDialog.labourerName}`}
+              style={{
+                display: 'block',
+                width: '100%',
+                maxHeight: '70vh',
+                objectFit: 'contain',
+              }}
+            />
+            <a
+              className="btn btn-secondary"
+              href={screenshotDialog.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ marginTop: 12 }}
+            >
+              Open full size
+            </a>
+          </div>
+        )}
       </Modal>
 
       <ConfirmDialog

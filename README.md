@@ -9,7 +9,7 @@ A responsive web application built with **React + Vite**, **Vanilla CSS**, **Sup
 - **Work Management**: Retained for existing installations; daily attendance work descriptions are free text and do not require a predefined category.
 - **Weekly Reports (Sunday – Saturday)**: Historical week selector, daily attendance/work/land details, present/absent/half-day totals, earnings, advances, payments, remaining balance, and **PDF + Excel** export.
 - **Individual Labour History**: Search/filter attendance, payment, and advance records by a manually entered name; registered profiles also retain their individual report pages.
-- **Salary & Advance Management**: Track pending balances (`Earned - Advances - Paid`), record week-specific payments and advances (`Cash`, `UPI`, `Bank Transfer`), filter history, and export reports.
+- **Salary & Advance Management**: Track pending balances (`Earned - Advances - Paid`), record salary payouts (`GPay`, `Cash`) and advances (`Cash`, `UPI`, `Bank Transfer`), attach private screenshots to GPay salary payments, filter history, and export reports.
 - **Land Management**: Maintain estate lands, link attendance/advances to optional registered land records, and review land-wise expenses.
 - **Manual Attendance**: Record multiple entries per date using typed labour/land names, optional autocomplete suggestions, editable historical salary snapshots, and Present/Absent/Half Day/Leave statuses.
 - **Reports**: Filter daily, weekly Sunday–Saturday, monthly, land-wise, and combined expense reports and export to PDF or Excel. Weekly salary payments include week dates and downloadable individual receipts.
@@ -19,7 +19,7 @@ A responsive web application built with **React + Vite**, **Vanilla CSS**, **Sup
 
 ### 1. Configure Supabase Database
 1. Create a Supabase project at https://supabase.com.
-2. Open the **SQL Editor** in your Supabase dashboard and run `supabase/schema_all_in_one.sql`, then apply migrations `004_lands_manual_attendance.sql`, `005_labour_type.sql`, and `006_preserve_land_history_on_delete.sql`. For a migration-based setup, run `001` -> `002` -> `003` -> `004` -> `005` -> `006` in order. These migrations extend the existing schema without dropping existing tables or records; existing labourers receive the initial type `Local` until edited. Deleting a land unlinks but preserves its attendance and advance history.
+2. Open the **SQL Editor** in your Supabase dashboard and run `supabase/schema_all_in_one.sql`, then apply migrations `004_lands_manual_attendance.sql`, `005_labour_type.sql`, `006_preserve_land_history_on_delete.sql`, `007_salary_payment_details.sql`, and `008_salary_payment_screenshots.sql`. For a migration-based setup, run `001` -> `002` -> `003` -> `004` -> `005` -> `006` -> `007` -> `008` in order. These migrations extend the existing schema without dropping existing tables or records; existing labourers receive the initial type `Local` until edited. Deleting a land unlinks but preserves its attendance and advance history.
 3. Verify Authentication -> Providers -> Email is enabled.
 
 ### 2. Configure Environment Variables

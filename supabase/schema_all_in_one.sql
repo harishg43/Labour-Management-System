@@ -255,12 +255,20 @@ CREATE TABLE IF NOT EXISTS public.salary_payments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   labourer_id UUID NOT NULL REFERENCES public.labourers(id) ON DELETE CASCADE,
   amount NUMERIC(10, 2) NOT NULL CHECK (amount > 0),
+  payment_amount NUMERIC(10, 2) GENERATED ALWAYS AS (amount) STORED,
   payment_date DATE NOT NULL DEFAULT CURRENT_DATE,
-  payment_method TEXT NOT NULL CHECK (payment_method IN ('Cash', 'Bank', 'UPI')),
+  payment_method TEXT NOT NULL CHECK (payment_method IN ('GPay', 'Cash', 'Bank', 'UPI', 'Bank Transfer')),
+  payment_done_by TEXT CHECK (payment_done_by IS NULL OR payment_done_by IN ('Me', 'Owner', 'Other Person')),
+  other_person_name TEXT,
+  screenshot_path TEXT,
   notes TEXT NOT NULL DEFAULT '',
   recorded_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL DEFAULT auth.uid(),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT salary_payments_other_person_name_check CHECK (
+    (payment_done_by = 'Other Person' AND NULLIF(BTRIM(other_person_name), '') IS NOT NULL)
+    OR (payment_done_by IS DISTINCT FROM 'Other Person' AND other_person_name IS NULL)
+  )
 );
 
 DROP TRIGGER IF EXISTS trg_salary_payments_updated_at ON public.salary_payments;
@@ -271,6 +279,153 @@ CREATE TRIGGER trg_salary_payments_updated_at
 
 CREATE INDEX IF NOT EXISTS idx_salary_payments_labourer ON public.salary_payments(labourer_id, payment_date DESC);
 CREATE INDEX IF NOT EXISTS idx_salary_payments_date ON public.salary_payments(payment_date DESC);
+CREATE INDEX IF NOT EXISTS idx_salary_payments_done_by_date ON public.salary_payments(payment_done_by, payment_date DESC);
+
+CREATE OR REPLACE FUNCTION public.validate_salary_payment()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  total_earned NUMERIC;
+  total_advances NUMERIC;
+  total_paid NUMERIC;
+  outstanding NUMERIC;
+BEGIN
+  IF NEW.payment_method IS NULL
+     OR (
+       NEW.payment_method NOT IN ('GPay', 'Cash')
+       AND NOT (
+         TG_OP = 'UPDATE'
+         AND NEW.payment_method IS NOT DISTINCT FROM OLD.payment_method
+         AND OLD.payment_method IN ('UPI', 'Bank', 'Bank Transfer')
+       )
+     ) THEN
+    RAISE EXCEPTION 'Payment method must be GPay or Cash.';
+  END IF;
+
+  IF NEW.payment_done_by IS NULL
+     AND (TG_OP = 'INSERT' OR OLD.payment_done_by IS NOT NULL) THEN
+    RAISE EXCEPTION 'Select who completed the payment.';
+  END IF;
+
+  IF NEW.payment_done_by = 'Other Person'
+     AND NULLIF(BTRIM(NEW.other_person_name), '') IS NULL THEN
+    RAISE EXCEPTION 'Enter the name of the person who completed the payment.';
+  END IF;
+
+  IF NEW.payment_done_by IS DISTINCT FROM 'Other Person'
+     AND NEW.other_person_name IS NOT NULL THEN
+    RAISE EXCEPTION 'Other person name is only allowed when payment was done by Other Person.';
+  END IF;
+
+  IF TG_OP = 'INSERT' AND NEW.labourer_id IS NULL THEN
+    RAISE EXCEPTION 'Select a registered labourer for a new salary payment.';
+  END IF;
+
+  IF TG_OP = 'INSERT'
+     OR NEW.amount IS DISTINCT FROM OLD.amount
+     OR NEW.labourer_id IS DISTINCT FROM OLD.labourer_id THEN
+    IF NEW.labourer_id IS NOT NULL THEN
+      PERFORM 1
+      FROM public.labourers
+      WHERE id = NEW.labourer_id
+      FOR UPDATE;
+
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'The selected labourer does not exist.';
+      END IF;
+
+      SELECT COALESCE(SUM(earned_salary), 0)
+      INTO total_earned
+      FROM public.attendance
+      WHERE labourer_id = NEW.labourer_id;
+
+      SELECT COALESCE(SUM(amount), 0)
+      INTO total_advances
+      FROM public.labour_advances
+      WHERE labourer_id = NEW.labourer_id;
+
+      SELECT COALESCE(SUM(amount), 0)
+      INTO total_paid
+      FROM public.salary_payments
+      WHERE labourer_id = NEW.labourer_id
+        AND id <> NEW.id;
+
+      outstanding := GREATEST(0, ROUND(total_earned - total_advances - total_paid, 2));
+      IF NEW.amount > outstanding THEN
+        RAISE EXCEPTION 'Payment amount exceeds outstanding salary balance (%).', outstanding;
+      END IF;
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_salary_payments_validate ON public.salary_payments;
+CREATE TRIGGER trg_salary_payments_validate
+  BEFORE INSERT OR UPDATE ON public.salary_payments
+  FOR EACH ROW
+  EXECUTE FUNCTION public.validate_salary_payment();
+
+INSERT INTO storage.buckets (
+  id,
+  name,
+  public,
+  file_size_limit,
+  allowed_mime_types
+)
+VALUES (
+  'salary-payment-screenshots',
+  'salary-payment-screenshots',
+  FALSE,
+  5242880,
+  ARRAY['image/png', 'image/jpeg', 'image/webp']
+)
+ON CONFLICT (id) DO UPDATE
+SET
+  name = EXCLUDED.name,
+  public = FALSE,
+  file_size_limit = EXCLUDED.file_size_limit,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+CREATE OR REPLACE FUNCTION public.validate_salary_payment_screenshot()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, storage
+AS $$
+BEGIN
+  IF NEW.payment_method = 'GPay' THEN
+    IF NULLIF(BTRIM(NEW.screenshot_path), '') IS NULL THEN
+      RAISE EXCEPTION 'A screenshot is required for GPay payments.';
+    END IF;
+
+    IF NOT EXISTS (
+      SELECT 1
+      FROM storage.objects
+      WHERE bucket_id = 'salary-payment-screenshots'
+        AND name = NEW.screenshot_path
+    ) THEN
+      RAISE EXCEPTION 'The uploaded GPay screenshot could not be found.';
+    END IF;
+  ELSIF NEW.payment_method = 'Cash' AND NEW.screenshot_path IS NOT NULL THEN
+    RAISE EXCEPTION 'Cash payments must not include a screenshot.';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_salary_payments_validate_screenshot ON public.salary_payments;
+CREATE TRIGGER trg_salary_payments_validate_screenshot
+  BEFORE INSERT OR UPDATE ON public.salary_payments
+  FOR EACH ROW
+  EXECUTE FUNCTION public.validate_salary_payment_screenshot();
+
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 
 -- 7. Labour Advances table
 CREATE TABLE IF NOT EXISTS public.labour_advances (
@@ -352,13 +507,34 @@ DROP POLICY IF EXISTS "Authenticated users can delete attendance" ON public.atte
 CREATE POLICY "Authenticated users can delete attendance" ON public.attendance FOR DELETE TO authenticated USING (auth.uid() IS NOT NULL);
 
 DROP POLICY IF EXISTS "Authenticated users can view salary payments" ON public.salary_payments;
-CREATE POLICY "Authenticated users can view salary payments" ON public.salary_payments FOR SELECT TO authenticated USING (TRUE);
+DROP POLICY IF EXISTS "Admins can view salary payments" ON public.salary_payments;
+CREATE POLICY "Admins can view salary payments" ON public.salary_payments FOR SELECT TO authenticated USING (public.is_admin());
 DROP POLICY IF EXISTS "Authenticated users can insert salary payments" ON public.salary_payments;
-CREATE POLICY "Authenticated users can insert salary payments" ON public.salary_payments FOR INSERT TO authenticated WITH CHECK (auth.uid() IS NOT NULL);
+DROP POLICY IF EXISTS "Admins can insert salary payments" ON public.salary_payments;
+CREATE POLICY "Admins can insert salary payments" ON public.salary_payments FOR INSERT TO authenticated WITH CHECK (public.is_admin());
 DROP POLICY IF EXISTS "Authenticated users can update salary payments" ON public.salary_payments;
-CREATE POLICY "Authenticated users can update salary payments" ON public.salary_payments FOR UPDATE TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+DROP POLICY IF EXISTS "Admins can update salary payments" ON public.salary_payments;
+CREATE POLICY "Admins can update salary payments" ON public.salary_payments FOR UPDATE TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 DROP POLICY IF EXISTS "Authenticated users can delete salary payments" ON public.salary_payments;
-CREATE POLICY "Authenticated users can delete salary payments" ON public.salary_payments FOR DELETE TO authenticated USING (auth.uid() IS NOT NULL);
+DROP POLICY IF EXISTS "Admins can delete salary payments" ON public.salary_payments;
+CREATE POLICY "Admins can delete salary payments" ON public.salary_payments FOR DELETE TO authenticated USING (public.is_admin());
+
+DROP POLICY IF EXISTS "Admins can view salary payment screenshots" ON storage.objects;
+CREATE POLICY "Admins can view salary payment screenshots" ON storage.objects
+  FOR SELECT TO authenticated
+  USING (bucket_id = 'salary-payment-screenshots' AND public.is_admin());
+DROP POLICY IF EXISTS "Admins can upload salary payment screenshots" ON storage.objects;
+CREATE POLICY "Admins can upload salary payment screenshots" ON storage.objects
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'salary-payment-screenshots'
+    AND public.is_admin()
+    AND (storage.foldername(name))[1] = auth.uid()::TEXT
+  );
+DROP POLICY IF EXISTS "Admins can delete salary payment screenshots" ON storage.objects;
+CREATE POLICY "Admins can delete salary payment screenshots" ON storage.objects
+  FOR DELETE TO authenticated
+  USING (bucket_id = 'salary-payment-screenshots' AND public.is_admin());
 
 DROP POLICY IF EXISTS "Authenticated users can view labour advances" ON public.labour_advances;
 CREATE POLICY "Authenticated users can view labour advances" ON public.labour_advances FOR SELECT TO authenticated USING (TRUE);
