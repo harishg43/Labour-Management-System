@@ -1,0 +1,472 @@
+import { supabase } from '../lib/supabase';
+
+function assertClient() {
+  if (!supabase) {
+    throw new Error(
+      'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your .env file.'
+    );
+  }
+}
+
+/* ==========================================================================
+   PROFILES & AUTH SETTINGS
+   ========================================================================== */
+
+export async function fetchMyProfile(userId) {
+  assertClient();
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', userId)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateMyProfile(userId, updates) {
+  assertClient();
+  const { data, error } = await supabase
+    .from('profiles')
+    .update(updates)
+    .eq('id', userId)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function checkDatabaseHealth() {
+  assertClient();
+  const tables = [
+    'profiles',
+    'labourers',
+    'lands',
+    'work_categories',
+    'attendance',
+    'salary_payments',
+    'labour_advances',
+  ];
+  const results = {};
+  for (const table of tables) {
+    const { error } = await supabase.from(table).select('*', { head: true, count: 'exact' });
+    results[table] = error ? { ok: false, error: error.message } : { ok: true };
+  }
+  return results;
+}
+
+/* ==========================================================================
+   LABOURERS CRUD
+   ========================================================================== */
+
+export async function fetchLabourers() {
+  assertClient();
+  const { data, error } = await supabase
+    .from('labourers')
+    .select('*')
+    .order('labour_code', { ascending: true });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function fetchLabourerById(id) {
+  assertClient();
+  const { data, error } = await supabase
+    .from('labourers')
+    .select('*')
+    .eq('id', id)
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function createLabourer(payload) {
+  assertClient();
+  const insertData = {
+    name: payload.name.trim(),
+    mobile: (payload.mobile || '').trim(),
+    labour_type: payload.labour_type,
+    daily_salary: Number(payload.daily_salary),
+    status: 'Active',
+    labour_code: payload.labour_code ? payload.labour_code.trim() : '',
+  };
+  const { data, error } = await supabase
+    .from('labourers')
+    .insert(insertData)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateLabourer(id, payload) {
+  assertClient();
+  const { data, error } = await supabase
+    .from('labourers')
+    .update({
+      name: payload.name.trim(),
+      mobile: (payload.mobile || '').trim(),
+      labour_type: payload.labour_type,
+      daily_salary: Number(payload.daily_salary),
+      ...(payload.status ? { status: payload.status } : {}),
+    })
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteLabourer(id) {
+  assertClient();
+  const { error } = await supabase.from('labourers').delete().eq('id', id);
+  if (error) throw error;
+}
+
+/* ==========================================================================
+   LAND CRUD
+   ========================================================================== */
+
+export async function fetchLands() {
+  assertClient();
+  const { data, error } = await supabase.from('lands').select('*').order('name');
+  if (error) throw error;
+  return data || [];
+}
+
+export async function createLand(payload) {
+  assertClient();
+  const { data, error } = await supabase
+    .from('lands')
+    .insert({
+      name: payload.name.trim(),
+      location: (payload.location || '').trim(),
+      area: payload.area === '' || payload.area == null ? null : Number(payload.area),
+      notes: (payload.notes || '').trim(),
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateLand(id, payload) {
+  assertClient();
+  const { data, error } = await supabase
+    .from('lands')
+    .update({
+      name: payload.name.trim(),
+      location: (payload.location || '').trim(),
+      area: payload.area === '' || payload.area == null ? null : Number(payload.area),
+      notes: (payload.notes || '').trim(),
+    })
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteLand(id) {
+  assertClient();
+  const { error } = await supabase.from('lands').delete().eq('id', id);
+  if (error) throw error;
+}
+
+/* ==========================================================================
+   WORK CATEGORIES CRUD
+   ========================================================================== */
+
+export async function fetchWorkCategories() {
+  assertClient();
+  const { data, error } = await supabase
+    .from('work_categories')
+    .select('*')
+    .order('is_default', { ascending: false })
+    .order('name', { ascending: true });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function createWorkCategory(payload) {
+  assertClient();
+  const { data, error } = await supabase
+    .from('work_categories')
+    .insert({
+      name: payload.name.trim(),
+      description: (payload.description || '').trim(),
+      is_default: false,
+      is_active: payload.is_active !== false,
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateWorkCategory(id, payload) {
+  assertClient();
+  const { data, error } = await supabase
+    .from('work_categories')
+    .update({
+      name: payload.name.trim(),
+      description: (payload.description || '').trim(),
+      is_active: payload.is_active,
+    })
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteWorkCategory(id) {
+  assertClient();
+  const { error } = await supabase.from('work_categories').delete().eq('id', id);
+  if (error) throw error;
+}
+
+/* ==========================================================================
+   ATTENDANCE CRUD
+   ========================================================================== */
+
+export async function fetchAttendanceByDate(dateISO) {
+  assertClient();
+  const { data, error } = await supabase
+    .from('attendance')
+    .select('*, labourers(id, labour_code, name, mobile, daily_salary, status), lands(id, name, location)')
+    .eq('attendance_date', dateISO)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function fetchAttendanceNameSuggestions() {
+  assertClient();
+  const { data, error } = await supabase
+    .from('attendance')
+    .select('labourer_name, land_name')
+    .order('attendance_date', { ascending: false });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function fetchAttendanceInRange(startDateISO, endDateISO) {
+  assertClient();
+  const { data, error } = await supabase
+    .from('attendance')
+    .select('*, labourers(id, labour_code, name, mobile, daily_salary, status), lands(id, name, location)')
+    .gte('attendance_date', startDateISO)
+    .lte('attendance_date', endDateISO)
+    .order('attendance_date', { ascending: true });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function fetchAllAttendance() {
+  assertClient();
+  const { data, error } = await supabase
+    .from('attendance')
+    .select('*, labourers(id, labour_code, name, mobile, status), lands(id, name, location)')
+    .order('attendance_date', { ascending: false });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function fetchAttendanceForLabourer(labourerId) {
+  assertClient();
+  const { data, error } = await supabase
+    .from('attendance')
+    .select('*')
+    .eq('labourer_id', labourerId)
+    .order('attendance_date', { ascending: false });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function createAttendanceRecords(records) {
+  assertClient();
+  const rows = records.map((r) => ({
+    labourer_id: r.labourer_id || null,
+    labourer_name: (r.labourer_name || '').trim(),
+    land_id: r.land_id || null,
+    land_name: (r.land_name || '').trim(),
+    attendance_date: r.attendance_date,
+    status: r.status,
+    work_category_id: r.work_category_id || null,
+    work_performed: r.work_performed,
+    daily_salary_snapshot: Number(r.daily_salary_snapshot),
+    notes: (r.notes || '').trim(),
+  }));
+
+  const { data, error } = await supabase.from('attendance').insert(rows).select();
+  if (error) {
+    if (error.code === '23505') {
+      throw new Error(
+        'Could not save attendance because a record conflicts with an existing database constraint.'
+      );
+    }
+    throw error;
+  }
+  return data || [];
+}
+
+export async function updateAttendanceRecord(id, payload) {
+  assertClient();
+  const { data, error } = await supabase
+    .from('attendance')
+    .update({
+      status: payload.status,
+      labourer_id: payload.labourer_id || null,
+      labourer_name: (payload.labourer_name || '').trim(),
+      land_id: payload.land_id || null,
+      land_name: (payload.land_name || '').trim(),
+      attendance_date: payload.attendance_date,
+      work_category_id: payload.work_category_id || null,
+      work_performed: payload.work_performed,
+      daily_salary_snapshot: Number(payload.daily_salary_snapshot),
+      notes: (payload.notes || '').trim(),
+    })
+    .eq('id', id)
+    .select('*, labourers(id, labour_code, name, mobile, daily_salary, status), lands(id, name, location)')
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteAttendanceRecord(id) {
+  assertClient();
+  const { error } = await supabase.from('attendance').delete().eq('id', id);
+  if (error) throw error;
+}
+
+/* ==========================================================================
+   SALARY PAYMENTS CRUD
+   ========================================================================== */
+
+export async function fetchSalaryPayments(labourerId = null) {
+  assertClient();
+  let query = supabase
+    .from('salary_payments')
+    .select('*, labourers(id, labour_code, name, mobile)')
+    .order('payment_date', { ascending: false })
+    .order('created_at', { ascending: false });
+  if (labourerId) {
+    query = query.eq('labourer_id', labourerId);
+  }
+  const { data, error } = await query;
+  if (error) throw error;
+  return data || [];
+}
+
+export async function createSalaryPayment(payload) {
+  assertClient();
+  const { data, error } = await supabase
+    .from('salary_payments')
+    .insert({
+      labourer_id: payload.labourer_id || null,
+      labourer_name: (payload.labourer_name || '').trim(),
+      amount: Number(payload.amount),
+      payment_date: payload.payment_date,
+      payment_method: payload.payment_method,
+      week_start: payload.week_start || null,
+      week_end: payload.week_end || null,
+      notes: (payload.notes || '').trim(),
+    })
+    .select('*, labourers(id, labour_code, name, mobile)')
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateSalaryPayment(id, payload) {
+  assertClient();
+  const { data, error } = await supabase
+    .from('salary_payments')
+    .update({
+      labourer_id: payload.labourer_id || null,
+      labourer_name: (payload.labourer_name || '').trim(),
+      amount: Number(payload.amount),
+      payment_date: payload.payment_date,
+      payment_method: payload.payment_method,
+      week_start: payload.week_start || null,
+      week_end: payload.week_end || null,
+      notes: (payload.notes || '').trim(),
+    })
+    .eq('id', id)
+    .select('*, labourers(id, labour_code, name, mobile)')
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteSalaryPayment(id) {
+  assertClient();
+  const { error } = await supabase.from('salary_payments').delete().eq('id', id);
+  if (error) throw error;
+}
+
+/* ==========================================================================
+   LABOUR ADVANCES CRUD
+   ========================================================================== */
+
+export async function fetchLabourAdvances(labourerId = null) {
+  assertClient();
+  let query = supabase
+    .from('labour_advances')
+    .select('*, labourers(id, labour_code, name, mobile)')
+    .order('advance_date', { ascending: false })
+    .order('created_at', { ascending: false });
+  if (labourerId) {
+    query = query.eq('labourer_id', labourerId);
+  }
+  const { data, error } = await query;
+  if (error) throw error;
+  return data || [];
+}
+
+export async function createLabourAdvance(payload) {
+  assertClient();
+  const { data, error } = await supabase
+    .from('labour_advances')
+    .insert({
+      labourer_id: payload.labourer_id,
+      labourer_name: (payload.labourer_name || '').trim(),
+      amount: Number(payload.amount),
+      advance_date: payload.advance_date,
+      land_id: payload.land_id || null,
+      land_name: (payload.land_name || '').trim(),
+      payment_method: payload.payment_method,
+      notes: (payload.notes || '').trim(),
+    })
+    .select('*, labourers(id, labour_code, name, mobile)')
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateLabourAdvance(id, payload) {
+  assertClient();
+  const { data, error } = await supabase
+    .from('labour_advances')
+    .update({
+      labourer_id: payload.labourer_id,
+      labourer_name: (payload.labourer_name || '').trim(),
+      amount: Number(payload.amount),
+      advance_date: payload.advance_date,
+      land_id: payload.land_id || null,
+      land_name: (payload.land_name || '').trim(),
+      payment_method: payload.payment_method,
+      notes: (payload.notes || '').trim(),
+    })
+    .eq('id', id)
+    .select('*, labourers(id, labour_code, name, mobile)')
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteLabourAdvance(id) {
+  assertClient();
+  const { error } = await supabase.from('labour_advances').delete().eq('id', id);
+  if (error) throw error;
+}
