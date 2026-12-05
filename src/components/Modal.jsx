@@ -1,3 +1,4 @@
+import { t as translateUI } from '../utils/i18n';
 import { X } from 'lucide-react';
 
 export default function Modal({ isOpen, onClose, title, size = 'md', children, footer }) {
@@ -18,7 +19,7 @@ export default function Modal({ isOpen, onClose, title, size = 'md', children, f
             type="button"
             className="modal-close"
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label={translateUI("Close modal")}
           >
             <X size={18} />
           </button>

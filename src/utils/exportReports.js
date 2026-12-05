@@ -234,7 +234,7 @@ export function exportIndividualReportPDF({
       startY: doc.lastAutoTable.finalY + 18,
       head: [['Month', 'Present', 'Half Day', 'Absent', 'Total Earned']],
       body: monthlySummary.map((m) => [
-        formatMonthYear(m.month),
+        formatMonthYear(m.month, 'en-IN'),
         String(m.present),
         String(m.halfDay),
         String(m.absent),
@@ -361,7 +361,7 @@ export function exportIndividualReportExcel({
 
   const monthlySheet = XLSX.utils.json_to_sheet(
     monthlySummary.map((m) => ({
-      Month: formatMonthYear(m.month),
+      Month: formatMonthYear(m.month, 'en-IN'),
       Present: m.present,
       'Half Day': m.halfDay,
       Absent: m.absent,

@@ -1,3 +1,4 @@
+import { t as translateUI } from '../utils/i18n';
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -37,6 +38,8 @@ import {
   getSalaryPaymentAmountError,
   roundCurrency,
 } from '../utils/calculations';
+import { useAuth } from '../contexts/AuthContext';
+import { canAccess } from '../utils/permissions';
 import { exportTableToPDF, exportRowsToExcel, exportSalaryPaymentReceiptPDF } from '../utils/exportReports';
 
 const PAYMENT_SCREENSHOT_MAX_SIZE = 5 * 1024 * 1024;
@@ -44,6 +47,15 @@ const PAYMENT_SCREENSHOT_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const PAYMENT_SCREENSHOT_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp'];
 
 export default function SalaryManagementPage() {
+  const { profile } = useAuth();
+  const canAdd = canAccess(profile, 'payments', 'add');
+  const canEdit = canAccess(profile, 'payments', 'edit');
+  const canDelete = canAccess(profile, 'payments', 'delete');
+  const reportAccess = canAccess(profile, 'reports');
+  const paymentAccess = canAccess(profile, 'payments') || reportAccess;
+  const canViewLabourers = canAccess(profile, 'labourers') || paymentAccess;
+  const canViewAttendance = canAccess(profile, 'attendance') || paymentAccess;
+  const canViewAdvances = canAccess(profile, 'advances') || paymentAccess;
   const toast = useToast();
   const [labourers, setLabourers] = useState([]);
   const [attendance, setAttendance] = useState([]);
@@ -89,10 +101,10 @@ export default function SalaryManagementPage() {
     setLoading(true);
     try {
       const [labs, att, pays, advs] = await Promise.all([
-        fetchLabourers(),
-        fetchAllAttendance(),
+        canViewLabourers ? fetchLabourers() : Promise.resolve([]),
+        canViewAttendance ? fetchAllAttendance() : Promise.resolve([]),
         fetchSalaryPayments(),
-        fetchLabourAdvances(),
+        canViewAdvances ? fetchLabourAdvances() : Promise.resolve([]),
       ]);
       setLabourers(labs);
       setAttendance(att);
@@ -103,7 +115,7 @@ export default function SalaryManagementPage() {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [canViewAdvances, canViewAttendance, canViewLabourers, toast]);
 
   useEffect(() => {
     loadAll();
@@ -569,11 +581,8 @@ export default function SalaryManagementPage() {
     <div>
       <div className="page-header">
         <div className="page-header-text">
-          <h2>Salary &amp; Payment Management</h2>
-          <p>
-            Record salary payouts and track remaining balances (advances &amp; absent days
-            automatically accounted)
-          </p>
+          <h2>{translateUI("Salary & Payment Management")}</h2>
+          <p>{translateUI("Record salary payouts and track remaining balances (advances & absent days automatically accounted)")}</p>
         </div>
         <div className="page-actions">
           <button
@@ -582,27 +591,22 @@ export default function SalaryManagementPage() {
             onClick={handleExportPDF}
             disabled={filteredPayments.length === 0}
           >
-            <Download size={15} />
-            PDF
-          </button>
+            <Download size={15} />{translateUI("PDF")}</button>
           <button
             type="button"
             className="btn btn-secondary"
             onClick={handleExportExcel}
             disabled={filteredPayments.length === 0}
           >
-            <FileSpreadsheet size={15} />
-            Excel
-          </button>
-          <button
+            <FileSpreadsheet size={15} />{translateUI("Excel")}</button>
+          {canAdd && <button
             type="button"
             className="btn btn-primary"
             onClick={() => openNewPayment()}
             disabled={loading || labourers.length === 0}
           >
-            <Plus size={16} />
-            Add Payment
-          </button>
+            <Plus size={16} />{translateUI("Add Payment")}</button>
+          }
         </div>
       </div>
 
@@ -610,26 +614,26 @@ export default function SalaryManagementPage() {
       <div className="stats-grid" style={{ marginBottom: 20 }}>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Total Earned (All Time)</div>
+            <div className="stat-label">{translateUI("Total Earned (All Time)")}</div>
             <div className="stat-value">{formatCurrency(totals.earned)}</div>
-            <div className="stat-sub">Absent days counted as ₹0</div>
+            <div className="stat-sub">{translateUI("Absent days counted as ₹0")}</div>
           </div>
         </div>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Total Advances Deducted</div>
+            <div className="stat-label">{translateUI("Total Advances Deducted")}</div>
             <div className="stat-value">{formatCurrency(totals.advances)}</div>
           </div>
         </div>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Total Salary Paid</div>
+            <div className="stat-label">{translateUI("Total Salary Paid")}</div>
             <div className="stat-value">{formatCurrency(totals.paid)}</div>
           </div>
         </div>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Remaining Pending Salary</div>
+            <div className="stat-label">{translateUI("Remaining Pending Salary")}</div>
             <div className="stat-value" style={{ color: 'var(--green-800)' }}>
               {formatCurrency(totals.pending)}
             </div>
@@ -646,31 +650,27 @@ export default function SalaryManagementPage() {
             <div className="card-header">
               <div>
                 <h3 className="card-title">
-                  <Wallet size={18} color="var(--green-700)" />
-                  Labourer Salary Balances
-                </h3>
-                <p className="card-subtitle">
-                  Remaining Salary = Total Earned − Total Advances − Total Paid
-                </p>
+                  <Wallet size={18} color="var(--green-700)" />{translateUI("Labourer Salary Balances")}</h3>
+                <p className="card-subtitle">{translateUI("Remaining Salary = Total Earned − Total Advances − Total Paid")}</p>
               </div>
             </div>
             {labourerLedgers.length === 0 ? (
               <div className="empty-state">
-                <h3>No salary records yet</h3>
-                <p>Record attendance to calculate a labour balance.</p>
+                <h3>{translateUI("No salary records yet")}</h3>
+                <p>{translateUI("Record attendance to calculate a labour balance.")}</p>
               </div>
             ) : (
               <div className="table-responsive">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Labour Name</th>
-                      <th className="text-right">Present / Half</th>
-                      <th className="text-right">Total Earned</th>
-                      <th className="text-right">Advances</th>
-                      <th className="text-right">Paid</th>
-                      <th className="text-right">Remaining Salary</th>
-                      <th className="text-right">Action</th>
+                      <th>{translateUI("Labour Name")}</th>
+                      <th className="text-right">{translateUI("Present / Half")}</th>
+                      <th className="text-right">{translateUI("Total Earned")}</th>
+                      <th className="text-right">{translateUI("Advances")}</th>
+                      <th className="text-right">{translateUI("Paid")}</th>
+                      <th className="text-right">{translateUI("Remaining Salary")}</th>
+                      <th className="text-right">{translateUI("Action")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -678,8 +678,7 @@ export default function SalaryManagementPage() {
                       <tr key={l.id}>
                         <td>{l.id ? <Link to={`/labourers/${l.id}`} className="link-primary">{l.name}</Link> : l.name}</td>
                         <td className="text-right">
-                          {l.present} P / {l.halfDay} HD
-                        </td>
+                          {l.present}{translateUI(" P / ")}{l.halfDay}{translateUI("HD")}</td>
                         <td className="text-right">{formatCurrency(l.totalEarned)}</td>
                         <td className="text-right" style={{ color: '#b45309' }}>
                           {formatCurrency(l.totalAdvances)}
@@ -705,9 +704,7 @@ export default function SalaryManagementPage() {
                             className="btn btn-sm btn-soft"
                             onClick={() => openNewPayment(l.id)}
                             disabled={!l.id || l.pendingSalary <= 0}
-                          >
-                            Pay Salary
-                          </button>
+                          >{translateUI("Pay Salary")}</button>
                         </td>
                       </tr>
                     ))}
@@ -721,8 +718,8 @@ export default function SalaryManagementPage() {
           <div className="card">
             <div className="card-header">
               <div>
-                <h3 className="card-title">Salary Payment History</h3>
-                <p className="card-subtitle">{filteredPayments.length} recorded payment transactions</p>
+                <h3 className="card-title">{translateUI("Salary Payment History")}</h3>
+                <p className="card-subtitle">{filteredPayments.length}{translateUI(" recorded payment transactions")}</p>
               </div>
             </div>
             <div className="filter-bar">
@@ -731,7 +728,7 @@ export default function SalaryManagementPage() {
                 <input
                   type="text"
                   className="form-control"
-                  placeholder="Search by labourer or notes..."
+                  placeholder={translateUI("Search by labourer or notes...")}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -742,7 +739,7 @@ export default function SalaryManagementPage() {
                 value={labourerFilter}
                 onChange={(e) => setLabourerFilter(e.target.value)}
               >
-                <option value="All">All Labourers</option>
+                <option value="All">{translateUI("All Labourers")}</option>
                 {labourers.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.name}
@@ -755,7 +752,7 @@ export default function SalaryManagementPage() {
                 style={{ width: 'auto' }}
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
-                title="From Date"
+                title={translateUI("From Date")}
               />
               <input
                 type="date"
@@ -763,30 +760,30 @@ export default function SalaryManagementPage() {
                 style={{ width: 'auto' }}
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
-                title="To Date"
+                title={translateUI("To Date")}
               />
             </div>
 
             {filteredPayments.length === 0 ? (
               <div className="empty-state">
-                <h3>No salary payments found</h3>
-                <p>Click &ldquo;Add Payment&rdquo; to log a salary payout.</p>
+                <h3>{translateUI("No salary payments found")}</h3>
+                <p>{translateUI("Click “Add Payment” to log a salary payout.")}</p>
               </div>
             ) : (
               <div className="table-responsive">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Week (Sun–Sat)</th>
-                      <th>Payment Date</th>
-                      <th>Labourer</th>
-                      <th>Method</th>
-                      <th className="text-right">Amount</th>
-                      <th>Payment Done By</th>
-                      <th>Other Person Name</th>
-                      <th>Notes</th>
-                      <th>Screenshot</th>
-                      <th className="text-right">Actions</th>
+                      <th>{translateUI("Week (Sun–Sat)")}</th>
+                      <th>{translateUI("Payment Date")}</th>
+                      <th>{translateUI("Labourer")}</th>
+                      <th>{translateUI("Method")}</th>
+                      <th className="text-right">{translateUI("Amount")}</th>
+                      <th>{translateUI("Payment Done By")}</th>
+                      <th>{translateUI("Other Person Name")}</th>
+                      <th>{translateUI("Notes")}</th>
+                      <th>{translateUI("Screenshot")}</th>
+                      <th className="text-right">{translateUI("Actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -814,7 +811,7 @@ export default function SalaryManagementPage() {
                               onClick={() => handleViewScreenshot(p)}
                               disabled={viewingScreenshotId === p.id}
                             >
-                              {viewingScreenshotId === p.id ? 'Loading...' : 'View Screenshot'}
+                              {viewingScreenshotId === p.id ? translateUI("Loading...") : translateUI("View Screenshot")}
                             </button>
                           ) : (
                             '—'
@@ -826,26 +823,26 @@ export default function SalaryManagementPage() {
                               type="button"
                               className="btn btn-ghost btn-icon"
                               onClick={() => downloadReceipt(p)}
-                              title="Download individual payment receipt"
+                              title={translateUI("Download individual payment receipt")}
                             >
                               <FileText size={15} />
                             </button>
-                            <button
+                            {canEdit && <button
                               type="button"
                               className="btn btn-ghost btn-icon"
                               onClick={() => openEditPayment(p)}
-                              title="Edit Payment"
+                              title={translateUI("Edit Payment")}
                             >
                               <Edit2 size={15} />
-                            </button>
-                            <button
+                            </button>}
+                            {canDelete && <button
                               type="button"
                               className="btn btn-ghost btn-icon"
                               onClick={() => setConfirmDelete({ open: true, payment: p })}
-                              title="Delete Payment"
+                              title={translateUI("Delete Payment")}
                             >
                               <Trash2 size={15} color="#dc2626" />
-                            </button>
+                            </button>}
                           </div>
                         </td>
                       </tr>
@@ -853,9 +850,7 @@ export default function SalaryManagementPage() {
                   </tbody>
                   <tfoot>
                     <tr>
-                      <td colSpan={4} className="text-right">
-                        Total Displayed Payments
-                      </td>
+                      <td colSpan={4} className="text-right">{translateUI("Total Displayed Payments")}</td>
                       <td className="text-right">
                         {formatCurrency(
                           filteredPayments.reduce(
@@ -878,7 +873,7 @@ export default function SalaryManagementPage() {
       <Modal
         isOpen={modalOpen}
         onClose={closePaymentModal}
-        title={editingPayment ? 'Edit Salary Payment' : 'Add Payment'}
+        title={editingPayment ? translateUI('Edit Salary Payment') : translateUI('Add Payment')}
         footer={
           <>
             <button
@@ -886,9 +881,7 @@ export default function SalaryManagementPage() {
               className="btn btn-secondary"
               onClick={closePaymentModal}
               disabled={saving}
-            >
-              Cancel
-            </button>
+            >{translateUI("Cancel")}</button>
             <button
               type="submit"
               form="salary-payment-form"
@@ -908,8 +901,7 @@ export default function SalaryManagementPage() {
       >
         <form id="salary-payment-form" onSubmit={handleSave} className="form-grid">
           <div className="form-group full-width">
-            <label className="form-label">
-              Labour Name <span className="required">*</span>
+            <label className="form-label">{translateUI("Labour Name")}<span className="required">{translateUI("*")}</span>
             </label>
             <select
               className="form-control"
@@ -939,20 +931,17 @@ export default function SalaryManagementPage() {
               </option>
               {labourers.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.name} ({item.labour_code})
-                </option>
+                  {item.name}{translateUI(" (")}{item.labour_code}{translateUI(")")}</option>
               ))}
             </select>
             {selectedFormLedger && (
-              <span className="form-hint">
-                Pending salary: <strong>{formatCurrency(selectedFormLedger.pendingSalary)}</strong>
+              <span className="form-hint">{translateUI("Pending salary:")}<strong>{formatCurrency(selectedFormLedger.pendingSalary)}</strong>
               </span>
             )}
           </div>
 
           <div className="form-group">
-            <label className="form-label">
-              Payment Amount (₹) <span className="required">*</span>
+            <label className="form-label">{translateUI("Payment Amount (₹)")}<span className="required">{translateUI("*")}</span>
             </label>
             <input
               type="number"
@@ -960,19 +949,17 @@ export default function SalaryManagementPage() {
               step="0.01"
               max={paymentAvailableBalance}
               className="form-control"
-              placeholder="e.g. 3500"
+              placeholder={translateUI("e.g. 3500")}
               value={form.amount}
               onChange={(e) => updateFormField('amount', e.target.value)}
               required
             />
-            <span className="form-hint">
-              Outstanding: {formatCurrency(paymentAvailableBalance)}
+            <span className="form-hint">{translateUI("Outstanding:")}{formatCurrency(paymentAvailableBalance)}
             </span>
           </div>
 
           <div className="form-group">
-            <label className="form-label">
-              Payment Date <span className="required">*</span>
+            <label className="form-label">{translateUI("Payment Date")}<span className="required">{translateUI("*")}</span>
             </label>
             <input
               type="date"
@@ -994,8 +981,7 @@ export default function SalaryManagementPage() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">
-              Payment Method <span className="required">*</span>
+            <label className="form-label">{translateUI("Payment Method")}<span className="required">{translateUI("*")}</span>
             </label>
             <select
               className="form-control"
@@ -1006,8 +992,7 @@ export default function SalaryManagementPage() {
               {editingPayment &&
                 !SALARY_PAYMENT_METHODS.includes(form.payment_method) && (
                   <option value={form.payment_method}>
-                    {form.payment_method} (historical)
-                  </option>
+                    {form.payment_method}{translateUI("(historical)")}</option>
                 )}
               {SALARY_PAYMENT_METHODS.map((m) => (
                 <option key={m} value={m}>
@@ -1019,8 +1004,7 @@ export default function SalaryManagementPage() {
 
           {form.payment_method === 'GPay' && (
             <div className="form-group full-width">
-              <label className="form-label">
-                Upload Payment Screenshot <span className="required">*</span>
+              <label className="form-label">{translateUI("Upload Payment Screenshot")}<span className="required">{translateUI("*")}</span>
               </label>
               <input
                 ref={screenshotInputRef}
@@ -1031,9 +1015,7 @@ export default function SalaryManagementPage() {
                 disabled={saving}
                 required={!hasScreenshotForPayment}
               />
-              <span className="form-hint">
-                PNG, JPG, JPEG, or WEBP; maximum file size 5 MB.
-              </span>
+              <span className="form-hint">{translateUI("PNG, JPG, JPEG, or WEBP; maximum file size 5 MB.")}</span>
               {screenshotPreviewUrl && (
                 <div style={{ marginTop: 10 }}>
                   <img
@@ -1054,9 +1036,7 @@ export default function SalaryManagementPage() {
                     style={{ marginTop: 8 }}
                     onClick={handleRemoveSelectedScreenshot}
                     disabled={saving}
-                  >
-                    Remove selected screenshot
-                  </button>
+                  >{translateUI("Remove selected screenshot")}</button>
                 </div>
               )}
               {!screenshotPreviewUrl &&
@@ -1076,8 +1056,8 @@ export default function SalaryManagementPage() {
                       }
                     >
                       {viewingScreenshotId === 'current-payment'
-                        ? 'Loading...'
-                        : 'View current screenshot'}
+                        ? translateUI("Loading...")
+                        : translateUI("View current screenshot")}
                     </button>
                     <button
                       type="button"
@@ -1087,22 +1067,17 @@ export default function SalaryManagementPage() {
                         setFormError('');
                       }}
                       disabled={saving}
-                    >
-                      Remove current screenshot
-                    </button>
+                    >{translateUI("Remove current screenshot")}</button>
                   </div>
                 )}
               {removeExistingScreenshot && !screenshotFile && (
-                <span className="form-hint" role="status">
-                  Current screenshot will be removed. Upload a replacement for GPay.
-                </span>
+                <span className="form-hint" role="status">{translateUI("Current screenshot will be removed. Upload a replacement for GPay.")}</span>
               )}
             </div>
           )}
 
           <div className="form-group">
-            <label className="form-label">
-              Payment Done By <span className="required">*</span>
+            <label className="form-label">{translateUI("Payment Done By")}<span className="required">{translateUI("*")}</span>
             </label>
             <select
               className="form-control"
@@ -1117,7 +1092,7 @@ export default function SalaryManagementPage() {
               }}
               required={!isUnchangedLegacyDoneBy}
             >
-              {isUnchangedLegacyDoneBy && <option value="">Not recorded (historical)</option>}
+              {isUnchangedLegacyDoneBy && <option value="">{translateUI("Not recorded (historical)")}</option>}
               {PAYMENT_DONE_BY_OPTIONS.map((person) => (
                 <option key={person} value={person}>{person}</option>
               ))}
@@ -1126,8 +1101,7 @@ export default function SalaryManagementPage() {
 
           {form.payment_done_by === 'Other Person' && (
             <div className="form-group full-width">
-              <label className="form-label">
-                Person Name <span className="required">*</span>
+              <label className="form-label">{translateUI("Person Name")}<span className="required">{translateUI("*")}</span>
               </label>
               <input
                 type="text"
@@ -1140,10 +1114,10 @@ export default function SalaryManagementPage() {
           )}
 
           <div className="form-group full-width">
-            <label className="form-label">Notes</label>
+            <label className="form-label">{translateUI("Notes")}</label>
             <textarea
               className="form-control"
-              placeholder="e.g. Weekly settlement for Nov week 4"
+              placeholder={translateUI("e.g. Weekly settlement for Nov week 4")}
               value={form.notes}
               onChange={(e) => updateFormField('notes', e.target.value)}
             />
@@ -1153,31 +1127,31 @@ export default function SalaryManagementPage() {
             <div className="card" style={{ padding: 14, background: 'var(--bg-muted)' }}>
               <div className="form-grid">
                 <div>
-                  <span className="form-hint">Total earned salary</span>
+                  <span className="form-hint">{translateUI("Total earned salary")}</span>
                   <strong style={{ display: 'block' }}>
                     {formatCurrency(selectedFormLedger?.totalEarned || 0)}
                   </strong>
                 </div>
                 <div>
-                  <span className="form-hint">Advances deducted</span>
+                  <span className="form-hint">{translateUI("Advances deducted")}</span>
                   <strong style={{ display: 'block' }}>
                     {formatCurrency(selectedFormLedger?.totalAdvances || 0)}
                   </strong>
                 </div>
                 <div>
-                  <span className="form-hint">Previously paid</span>
+                  <span className="form-hint">{translateUI("Previously paid")}</span>
                   <strong style={{ display: 'block' }}>
                     {formatCurrency(selectedPreviouslyPaid)}
                   </strong>
                 </div>
                 <div>
-                  <span className="form-hint">Current payment</span>
+                  <span className="form-hint">{translateUI("Current payment")}</span>
                   <strong style={{ display: 'block' }}>
                     {formatCurrency(Number(form.amount) || 0)}
                   </strong>
                 </div>
                 <div>
-                  <span className="form-hint">Remaining after payment</span>
+                  <span className="form-hint">{translateUI("Remaining after payment")}</span>
                   <strong style={{ display: 'block' }}>
                     {formatCurrency(paymentRemainingBalance)}
                   </strong>
@@ -1218,9 +1192,7 @@ export default function SalaryManagementPage() {
               target="_blank"
               rel="noopener noreferrer"
               style={{ marginTop: 12 }}
-            >
-              Open full size
-            </a>
+            >{translateUI("Open full size")}</a>
           </div>
         )}
       </Modal>
@@ -1230,7 +1202,7 @@ export default function SalaryManagementPage() {
         onClose={() => setConfirmDelete({ open: false, payment: null })}
         onConfirm={handleDelete}
         loading={deleting}
-        title="Delete Salary Payment"
+        title={translateUI("Delete Salary Payment")}
         confirmLabel="Delete"
         message={`Delete salary payment of ${formatCurrency(confirmDelete.payment?.amount)} for ${confirmDelete.payment?.labourers?.name}?`}
       />

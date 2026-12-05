@@ -1,3 +1,4 @@
+import { t as translateUI } from '../utils/i18n';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -26,8 +27,16 @@ import { formatCurrency, formatCurrencyPDF } from '../utils/formatters';
 import { formatDisplayDate, toISODate } from '../utils/dateUtils';
 import { PAYMENT_METHODS, roundCurrency } from '../utils/calculations';
 import { exportTableToPDF, exportRowsToExcel } from '../utils/exportReports';
+import { useAuth } from '../contexts/AuthContext';
+import { canAccess } from '../utils/permissions';
 
 export default function AdvanceManagementPage() {
+  const { profile } = useAuth();
+  const canAdd = canAccess(profile, 'advances', 'add');
+  const canEdit = canAccess(profile, 'advances', 'edit');
+  const canDelete = canAccess(profile, 'advances', 'delete');
+  const canViewLabourers = canAccess(profile, 'labourers') || canAccess(profile, 'reports');
+  const canViewLands = canAccess(profile, 'lands') || canAccess(profile, 'reports');
   const toast = useToast();
   const [labourers, setLabourers] = useState([]);
   const [advances, setAdvances] = useState([]);
@@ -60,9 +69,9 @@ export default function AdvanceManagementPage() {
     setLoading(true);
     try {
       const [labs, advs, landRows] = await Promise.all([
-        fetchLabourers(),
+        canViewLabourers ? fetchLabourers() : Promise.resolve([]),
         fetchLabourAdvances(),
-        fetchLands(),
+        canViewLands ? fetchLands() : Promise.resolve([]),
       ]);
       setLabourers(labs);
       setAdvances(advs);
@@ -72,7 +81,7 @@ export default function AdvanceManagementPage() {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [canViewLabourers, canViewLands, toast]);
 
   useEffect(() => {
     loadData();
@@ -230,11 +239,8 @@ export default function AdvanceManagementPage() {
     <div>
       <div className="page-header">
         <div className="page-header-text">
-          <h2>Advance Management</h2>
-          <p>
-            Record cash, bank, or UPI advances — automatically deducted when calculating
-            remaining salary
-          </p>
+          <h2>{translateUI("Advance Management")}</h2>
+          <p>{translateUI("Record cash, bank, or UPI advances — automatically deducted when calculating remaining salary")}</p>
         </div>
         <div className="page-actions">
           <button
@@ -243,35 +249,29 @@ export default function AdvanceManagementPage() {
             onClick={handleExportPDF}
             disabled={filteredAdvances.length === 0}
           >
-            <Download size={15} />
-            PDF
-          </button>
+            <Download size={15} />{translateUI("PDF")}</button>
           <button
             type="button"
             className="btn btn-secondary"
             onClick={handleExportExcel}
             disabled={filteredAdvances.length === 0}
           >
-            <FileSpreadsheet size={15} />
-            Excel
-          </button>
-          <button
+            <FileSpreadsheet size={15} />{translateUI("Excel")}</button>
+          {canAdd && <button
             type="button"
             className="btn btn-primary"
             onClick={openAddModal}
           >
-            <Plus size={16} />
-            Record Advance
-          </button>
+            <Plus size={16} />{translateUI("Record Advance")}</button>}
         </div>
       </div>
 
       <div className="stats-grid" style={{ marginBottom: 20 }}>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Total Advances Given</div>
+            <div className="stat-label">{translateUI("Total Advances Given")}</div>
             <div className="stat-value">{formatCurrency(stats.totalAll)}</div>
-            <div className="stat-sub">{advances.length} total transactions</div>
+            <div className="stat-sub">{advances.length}{translateUI(" total transactions")}</div>
           </div>
           <div className="stat-icon stat-icon-amber">
             <HandCoins size={21} />
@@ -279,16 +279,16 @@ export default function AdvanceManagementPage() {
         </div>
         <div className="stat-card">
           <div>
-            <div className="stat-label">This Month&apos;s Advances</div>
+            <div className="stat-label">{translateUI("This Month's Advances")}</div>
             <div className="stat-value">{formatCurrency(stats.thisMonth)}</div>
-            <div className="stat-sub">Auto-deducted in salary ledger</div>
+            <div className="stat-sub">{translateUI("Auto-deducted in salary ledger")}</div>
           </div>
         </div>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Labourers with Advances</div>
+            <div className="stat-label">{translateUI("Labourers with Advances")}</div>
             <div className="stat-value">{stats.uniqueLabourers}</div>
-            <div className="stat-sub">Click any name for full history</div>
+            <div className="stat-sub">{translateUI("Click any name for full history")}</div>
           </div>
         </div>
       </div>
@@ -296,10 +296,9 @@ export default function AdvanceManagementPage() {
       <div className="card">
         <div className="card-header">
           <div>
-            <h3 className="card-title">Complete Advance History</h3>
+            <h3 className="card-title">{translateUI("Complete Advance History")}</h3>
             <p className="card-subtitle">
-              {filteredAdvances.length} advance records shown
-            </p>
+              {filteredAdvances.length}{translateUI("advance records shown")}</p>
           </div>
         </div>
         <div className="filter-bar">
@@ -308,7 +307,7 @@ export default function AdvanceManagementPage() {
             <input
               type="text"
               className="form-control"
-              placeholder="Search by labourer name or notes..."
+              placeholder={translateUI("Search by labourer name or notes...")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -319,7 +318,7 @@ export default function AdvanceManagementPage() {
             value={labourerFilter}
             onChange={(e) => setLabourerFilter(e.target.value)}
           >
-            <option value="All">All Labourers</option>
+            <option value="All">{translateUI("All Labourers")}</option>
             {labourers.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.name}
@@ -349,21 +348,21 @@ export default function AdvanceManagementPage() {
             <div className="empty-state-icon">
               <HandCoins size={22} />
             </div>
-            <h3>No advance records found</h3>
-            <p>Click &ldquo;Record Advance&rdquo; to issue an advance to a labourer.</p>
+            <h3>{translateUI("No advance records found")}</h3>
+            <p>{translateUI("Click “Record Advance” to issue an advance to a labourer.")}</p>
           </div>
         ) : (
           <div className="table-responsive">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Date</th>
-                  <th>Labour Name</th>
-                  <th>Land</th>
-                  <th>Payment Method</th>
-                  <th className="text-right">Advance Amount</th>
-                  <th>Notes</th>
-                  <th className="text-right">Actions</th>
+                  <th>{translateUI("Date")}</th>
+                  <th>{translateUI("Labour Name")}</th>
+                  <th>{translateUI("Land")}</th>
+                  <th>{translateUI("Payment Method")}</th>
+                  <th className="text-right">{translateUI("Advance Amount")}</th>
+                  <th>{translateUI("Notes")}</th>
+                  <th className="text-right">{translateUI("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -387,22 +386,22 @@ export default function AdvanceManagementPage() {
                     <td style={{ color: 'var(--text-secondary)' }}>{adv.notes || '-'}</td>
                     <td className="text-right">
                       <div className="row-actions">
-                        <button
+                        {canEdit && <button
                           type="button"
                           className="btn btn-ghost btn-icon"
                           onClick={() => openEditModal(adv)}
-                          title="Edit Advance"
+                          title={translateUI("Edit Advance")}
                         >
                           <Edit2 size={15} />
-                        </button>
-                        <button
+                        </button>}
+                        {canDelete && <button
                           type="button"
                           className="btn btn-ghost btn-icon"
                           onClick={() => setConfirmDelete({ open: true, advance: adv })}
-                          title="Delete Advance"
+                          title={translateUI("Delete Advance")}
                         >
                           <Trash2 size={15} color="#dc2626" />
-                        </button>
+                        </button>}
                       </div>
                     </td>
                   </tr>
@@ -410,9 +409,7 @@ export default function AdvanceManagementPage() {
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={4} className="text-right">
-                    Total Displayed Advances
-                  </td>
+                  <td colSpan={4} className="text-right">{translateUI("Total Displayed Advances")}</td>
                   <td className="text-right">
                     {formatCurrency(
                       filteredAdvances.reduce(
@@ -432,7 +429,7 @@ export default function AdvanceManagementPage() {
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingAdvance ? 'Edit Advance Record' : 'Record Labour Advance'}
+        title={editingAdvance ? translateUI('Edit Advance Record') : translateUI('Record Labour Advance')}
         footer={
           <>
             <button
@@ -440,9 +437,7 @@ export default function AdvanceManagementPage() {
               className="btn btn-secondary"
               onClick={() => setModalOpen(false)}
               disabled={saving}
-            >
-              Cancel
-            </button>
+            >{translateUI("Cancel")}</button>
             <button
               type="submit"
               form="advance-form"
@@ -456,8 +451,7 @@ export default function AdvanceManagementPage() {
       >
         <form id="advance-form" onSubmit={handleSave} className="form-grid">
           <div className="form-group full-width">
-            <label className="form-label">
-              Labour Name <span className="required">*</span>
+            <label className="form-label">{translateUI("Labour Name")}<span className="required">{translateUI("*")}</span>
             </label>
             <input
               className="form-control"
@@ -481,7 +475,7 @@ export default function AdvanceManagementPage() {
           </div>
 
           <div className="form-group full-width">
-            <label className="form-label">Link to labour profile (optional)</label>
+            <label className="form-label">{translateUI("Link to labour profile (optional)")}</label>
             <select className="form-control" value={form.labourer_id} onChange={(event) => {
               const profile = labourers.find((item) => item.id === event.target.value);
               setForm({
@@ -490,13 +484,13 @@ export default function AdvanceManagementPage() {
                 labourer_name: profile?.name || form.labourer_name,
               });
             }}>
-              <option value="">Keep as manually entered name</option>
+              <option value="">{translateUI("Keep as manually entered name")}</option>
               {labourers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </div>
 
           <div className="form-group full-width">
-            <label className="form-label">Land (optional)</label>
+            <label className="form-label">{translateUI("Land (optional)")}</label>
             <input
               className="form-control"
               list="advance-land-suggestions"
@@ -517,15 +511,14 @@ export default function AdvanceManagementPage() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">
-              Advance Amount (₹) <span className="required">*</span>
+            <label className="form-label">{translateUI("Advance Amount (₹)")}<span className="required">{translateUI("*")}</span>
             </label>
             <input
               type="number"
               min="1"
               step="0.01"
               className="form-control"
-              placeholder="e.g. 1000"
+              placeholder={translateUI("e.g. 1000")}
               value={form.amount}
               onChange={(e) => setForm({ ...form, amount: e.target.value })}
               required
@@ -533,8 +526,7 @@ export default function AdvanceManagementPage() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">
-              Date <span className="required">*</span>
+            <label className="form-label">{translateUI("Date")}<span className="required">{translateUI("*")}</span>
             </label>
             <input
               type="date"
@@ -546,8 +538,7 @@ export default function AdvanceManagementPage() {
           </div>
 
           <div className="form-group full-width">
-            <label className="form-label">
-              Payment Method <span className="required">*</span>
+            <label className="form-label">{translateUI("Payment Method")}<span className="required">{translateUI("*")}</span>
             </label>
             <select
               className="form-control"
@@ -563,10 +554,10 @@ export default function AdvanceManagementPage() {
           </div>
 
           <div className="form-group full-width">
-            <label className="form-label">Notes</label>
+            <label className="form-label">{translateUI("Notes")}</label>
             <textarea
               className="form-control"
-              placeholder="Reason or remarks for the advance"
+              placeholder={translateUI("Reason or remarks for the advance")}
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
             />
@@ -579,7 +570,7 @@ export default function AdvanceManagementPage() {
         onClose={() => setConfirmDelete({ open: false, advance: null })}
         onConfirm={handleDelete}
         loading={deleting}
-        title="Delete Advance Record"
+        title={translateUI("Delete Advance Record")}
         confirmLabel="Delete"
         message={`Delete advance of ${formatCurrency(confirmDelete.advance?.amount)} for ${confirmDelete.advance?.labourer_name || confirmDelete.advance?.labourers?.name}?`}
       />

@@ -1,3 +1,4 @@
+import { t as translateUI, translateExact } from '../utils/i18n';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -22,6 +23,8 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { LabourStatusBadge } from '../components/StatusBadge';
 import { formatCurrency } from '../utils/formatters';
+import { useAuth } from '../contexts/AuthContext';
+import { canAccess } from '../utils/permissions';
 
 const EMPTY_FORM = {
   name: '',
@@ -33,6 +36,10 @@ const EMPTY_FORM = {
 const LABOUR_TYPES = ['Local', 'Hindi', 'Own Person'];
 
 export default function LabourManagementPage() {
+  const { profile } = useAuth();
+  const canAdd = canAccess(profile, 'labourers', 'add');
+  const canEdit = canAccess(profile, 'labourers', 'edit');
+  const canDelete = canAccess(profile, 'labourers', 'delete');
   const toast = useToast();
   const [labourers, setLabourers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -118,11 +125,11 @@ export default function LabourManagementPage() {
         setLabourers((prev) =>
           prev.map((item) => (item.id === updated.id ? updated : item))
         );
-        toast.success(`Updated ${updated.name}.`);
+        toast.success(`${translateUI('Updated')} ${updated.name}.`);
       } else {
         const created = await createLabourer(form);
         setLabourers((prev) => [...prev, created]);
-        toast.success(`Registered ${created.name}.`);
+        toast.success(`${translateUI('Registered')} ${created.name}.`);
       }
       setModalOpen(false);
     } catch (err) {
@@ -141,7 +148,7 @@ export default function LabourManagementPage() {
       if (action === 'delete') {
         await deleteLabourer(labourer.id);
         setLabourers((prev) => prev.filter((item) => item.id !== labourer.id));
-        toast.success(`${labourer.name} and linked records deleted.`);
+        toast.success(`${labourer.name} ${translateUI('and linked records deleted.')}`);
       } else if (action === 'toggle') {
         const nextStatus = labourer.status === 'Active' ? 'Inactive' : 'Active';
         const updated = await updateLabourer(labourer.id, {
@@ -151,7 +158,7 @@ export default function LabourManagementPage() {
         setLabourers((prev) =>
           prev.map((item) => (item.id === updated.id ? updated : item))
         );
-        toast.success(`${updated.name} marked as ${nextStatus}.`);
+        toast.success(`${updated.name} ${translateUI('marked as')} ${translateExact(nextStatus)}.`);
       }
       setConfirmState({ open: false, action: null, labourer: null });
     } catch (err) {
@@ -171,23 +178,21 @@ export default function LabourManagementPage() {
     <div>
       <div className="page-header">
         <div className="page-header-text">
-          <h2>Labour Registration &amp; Directory</h2>
+          <h2>{translateUI("Labour Registration & Directory")}</h2>
           <p>
-            {labourers.length} registered labourers ({activeCount} Active,{' '}
-            {labourers.length - activeCount} Inactive) |{' '}
+            {labourers.length}{translateUI(" registered labourers (")}{activeCount}{translateUI(" Active,")}{' '}
+            {labourers.length - activeCount}{translateUI(" Inactive) |")}{' '}
             {LABOUR_TYPES.map((type, index) => (
               <span key={type}>
-                {index > 0 ? ' | ' : ''}
-                {type}: {labourTypeCounts[type]}
+                {index > 0 ? translateUI(" | ") : translateUI("")}
+                {translateExact(type)}{translateUI(": ")}{labourTypeCounts[type]}
               </span>
             ))}
           </p>
         </div>
         <div className="page-actions">
-          <button type="button" className="btn btn-primary" onClick={openAddModal}>
-            <UserPlus size={16} />
-            Add New Labourer
-          </button>
+          {canAdd && <button type="button" className="btn btn-primary" onClick={openAddModal}>
+            <UserPlus size={16} />{translateUI("Add New Labourer")}</button>}
         </div>
       </div>
 
@@ -198,7 +203,7 @@ export default function LabourManagementPage() {
             <input
               type="text"
               className="form-control"
-              placeholder="Search by labour name..."
+              placeholder={translateUI("Search by labour name...")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -208,11 +213,11 @@ export default function LabourManagementPage() {
             style={{ width: 'auto', minWidth: 150 }}
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            aria-label="Filter by labour type"
+            aria-label={translateUI("Filter by labour type")}
           >
-            <option value="All">All Labour Types</option>
+            <option value="All">{translateUI("All Labour Types")}</option>
             {LABOUR_TYPES.map((type) => (
-              <option key={type} value={type}>{type}</option>
+              <option key={type} value={type}>{translateExact(type)}</option>
             ))}
           </select>
           <select
@@ -220,11 +225,11 @@ export default function LabourManagementPage() {
             style={{ width: 'auto', minWidth: 150 }}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            aria-label="Filter by status"
+            aria-label={translateUI("Filter by status")}
           >
-            <option value="All">All Statuses</option>
-            <option value="Active">Active Only</option>
-            <option value="Inactive">Inactive Only</option>
+            <option value="All">{translateUI("All Statuses")}</option>
+            <option value="Active">{translateUI("Active Only")}</option>
+            <option value="Inactive">{translateUI("Inactive Only")}</option>
           </select>
         </div>
 
@@ -235,11 +240,11 @@ export default function LabourManagementPage() {
             <div className="empty-state-icon">
               <Users size={22} />
             </div>
-            <h3>No labourers found</h3>
+            <h3>{translateUI("No labourers found")}</h3>
             <p>
               {labourers.length === 0
-                ? 'Click "Add New Labourer" to register your plantation workers.'
-                : 'Try adjusting your search, labour type, or status filter.'}
+                ? translateUI("Click \"Add New Labourer\" to register your plantation workers.")
+                : translateUI("Try adjusting your search, labour type, or status filter.")}
             </p>
           </div>
         ) : (
@@ -247,12 +252,12 @@ export default function LabourManagementPage() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Labour Name</th>
-                  <th>Mobile Number</th>
-                  <th>Labour Type</th>
-                  <th className="text-right">Daily Salary</th>
-                  <th>Status</th>
-                  <th className="text-right">Actions</th>
+                  <th>{translateUI("Labour Name")}</th>
+                  <th>{translateUI("Mobile Number")}</th>
+                  <th>{translateUI("Labour Type")}</th>
+                  <th className="text-right">{translateUI("Daily Salary")}</th>
+                  <th>{translateUI("Status")}</th>
+                  <th className="text-right">{translateUI("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -283,22 +288,22 @@ export default function LabourManagementPage() {
                         <Link
                           to={`/labourers/${l.id}`}
                           className="btn btn-ghost btn-icon"
-                          title="View Individual Labour Report"
+                          title={translateUI("View Individual Labour Report")}
                         >
                           <Eye size={16} />
                         </Link>
-                        <button
+                        {canEdit && <button
                           type="button"
                           className="btn btn-ghost btn-icon"
-                          title="Edit Labourer"
+                          title={translateUI("Edit Labourer")}
                           onClick={() => openEditModal(l)}
                         >
                           <Edit2 size={16} />
-                        </button>
-                        <button
+                        </button>}
+                        {canEdit && <button
                           type="button"
                           className="btn btn-ghost btn-icon"
-                          title={l.status === 'Active' ? 'Deactivate Labourer' : 'Activate Labourer'}
+                          title={l.status === 'Active' ? translateUI('Deactivate Labourer') : translateUI('Activate Labourer')}
                           onClick={() =>
                             setConfirmState({ open: true, action: 'toggle', labourer: l })
                           }
@@ -307,17 +312,17 @@ export default function LabourManagementPage() {
                             size={16}
                             color={l.status === 'Active' ? '#d97706' : 'var(--green-700)'}
                           />
-                        </button>
-                        <button
+                        </button>}
+                        {canDelete && <button
                           type="button"
                           className="btn btn-ghost btn-icon"
-                          title="Delete Labourer and Linked History"
+                          title={translateUI("Delete Labourer and Linked History")}
                           onClick={() =>
                             setConfirmState({ open: true, action: 'delete', labourer: l })
                           }
                         >
                           <Trash2 size={16} color="#dc2626" />
-                        </button>
+                        </button>}
                       </div>
                     </td>
                   </tr>
@@ -334,8 +339,8 @@ export default function LabourManagementPage() {
         onClose={() => setModalOpen(false)}
         title={
           editingLabourer
-            ? 'Edit Labourer'
-            : 'Register New Labourer'
+            ? translateUI('Edit Labourer')
+            : translateUI('Register New Labourer')
         }
         footer={
           <>
@@ -344,9 +349,7 @@ export default function LabourManagementPage() {
               className="btn btn-secondary"
               onClick={() => setModalOpen(false)}
               disabled={saving}
-            >
-              Cancel
-            </button>
+            >{translateUI("Cancel")}</button>
             <button
               type="submit"
               form="labourer-form"
@@ -360,13 +363,12 @@ export default function LabourManagementPage() {
       >
         <form id="labourer-form" onSubmit={handleSave} className="form-grid">
           <div className="form-group">
-            <label className="form-label">
-              Labour Name <span className="required">*</span>
+            <label className="form-label">{translateUI("Labour Name")}<span className="required">{translateUI("*")}</span>
             </label>
             <input
               type="text"
               className="form-control"
-              placeholder="e.g. Ramesh Kumar"
+              placeholder={translateUI("e.g. Ramesh Kumar")}
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               required
@@ -374,21 +376,18 @@ export default function LabourManagementPage() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">
-              Mobile Number
-            </label>
+            <label className="form-label">{translateUI("Mobile Number")}</label>
             <input
               type="tel"
               className="form-control"
-              placeholder="e.g. 9876543210"
+              placeholder={translateUI("e.g. 9876543210")}
               value={form.mobile}
               onChange={(e) => setForm({ ...form, mobile: e.target.value })}
             />
           </div>
 
           <div className="form-group">
-            <label className="form-label">
-              Labour Type <span className="required">*</span>
+            <label className="form-label">{translateUI("Labour Type")}<span className="required">{translateUI("*")}</span>
             </label>
             <select
               className="form-control"
@@ -397,30 +396,26 @@ export default function LabourManagementPage() {
               required
             >
               {LABOUR_TYPES.map((type) => (
-                <option key={type} value={type}>{type}</option>
+                <option key={type} value={type}>{translateExact(type)}</option>
               ))}
             </select>
           </div>
 
           <div className="form-group">
-            <label className="form-label">
-              Daily Salary (₹) <span className="required">*</span>
+            <label className="form-label">{translateUI("Daily Salary (₹)")}<span className="required">{translateUI("*")}</span>
             </label>
             <input
               type="number"
               min="0"
               step="0.01"
               className="form-control"
-              placeholder="e.g. 700"
+              placeholder={translateUI("e.g. 700")}
               value={form.daily_salary}
               onChange={(e) => setForm({ ...form, daily_salary: e.target.value })}
               required
             />
             {editingLabourer && (
-              <span className="form-hint">
-                Changing daily salary only applies to future attendance; past records remain
-                unchanged.
-              </span>
+              <span className="form-hint">{translateUI("Changing daily salary only applies to future attendance; past records remain unchanged.")}</span>
             )}
           </div>
 
@@ -436,10 +431,10 @@ export default function LabourManagementPage() {
         variant={confirmState.action === 'delete' ? 'danger' : 'primary'}
         title={
           confirmState.action === 'delete'
-            ? 'Delete Labourer'
+            ? translateUI("Delete Labourer")
             : confirmState.labourer?.status === 'Active'
-              ? 'Deactivate Labourer'
-              : 'Activate Labourer'
+              ? translateUI('Deactivate Labourer')
+              : translateUI('Activate Labourer')
         }
         confirmLabel={
           confirmState.action === 'delete'

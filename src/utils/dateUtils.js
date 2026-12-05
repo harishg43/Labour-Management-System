@@ -1,3 +1,5 @@
+import { getLanguage } from './i18n';
+
 /**
  * Date & Sunday-to-Saturday Week Utilities.
  * All date strings use local YYYY-MM-DD to avoid UTC timezone off-by-one shifts.
@@ -145,9 +147,12 @@ export function getRecentWeeks(count = 16, fromDate = new Date()) {
  * @param {string} yyyyMm
  * @returns {string}
  */
-export function formatMonthYear(yyyyMm) {
+export function formatMonthYear(
+  yyyyMm,
+  locale = getLanguage() === 'ta' ? 'ta-IN' : 'en-IN'
+) {
   if (!yyyyMm || yyyyMm.length < 7) return yyyyMm || '-';
   const [y, m] = yyyyMm.split('-').map(Number);
   const d = new Date(y, (m || 1) - 1, 1);
-  return d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  return d.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
 }

@@ -1,0 +1,5 @@
+[functions.login-with-mobile]
+verify_jwt = false
+
+[functions.register-owner]
+verify_jwt = false

@@ -1,3 +1,4 @@
+import { t as translateUI, translateExact } from '../utils/i18n';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -16,6 +17,8 @@ import {
 import { calculateAttendanceSalary, roundCurrency } from '../utils/calculations';
 import { formatDisplayDate, toISODate } from '../utils/dateUtils';
 import { formatCurrency } from '../utils/formatters';
+import { useAuth } from '../contexts/AuthContext';
+import { canAccess } from '../utils/permissions';
 
 const STATUSES = ['Present', 'Absent', 'Half Day', 'Leave'];
 const EMPTY_FORM = {
@@ -32,6 +35,13 @@ const EMPTY_FORM = {
 const normalized = (value) => (value || '').trim().toLocaleLowerCase();
 
 export default function ManualAttendancePage() {
+  const { profile } = useAuth();
+  const canAdd = canAccess(profile, 'attendance', 'add');
+  const canEdit = canAccess(profile, 'attendance', 'edit');
+  const canDelete = canAccess(profile, 'attendance', 'delete');
+  const canAdjustSalary = canAccess(profile, 'attendance', 'adjust_salary');
+  const canViewLabourers = canAccess(profile, 'labourers') || canAccess(profile, 'reports');
+  const canViewLands = canAccess(profile, 'lands') || canAccess(profile, 'reports');
   const toast = useToast();
   const [selectedDate, setSelectedDate] = useState(toISODate());
   const [labourers, setLabourers] = useState([]);
@@ -51,8 +61,8 @@ export default function ManualAttendancePage() {
     setLoading(true);
     try {
       const [labs, landRows, attendanceRows, nameRows] = await Promise.all([
-        fetchLabourers(),
-        fetchLands(),
+        canViewLabourers ? fetchLabourers() : Promise.resolve([]),
+        canViewLands ? fetchLands() : Promise.resolve([]),
         fetchAttendanceByDate(selectedDate),
         fetchAttendanceNameSuggestions(),
       ]);
@@ -65,7 +75,7 @@ export default function ManualAttendancePage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedDate, toast]);
+  }, [canViewLabourers, canViewLands, selectedDate, toast]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -172,53 +182,53 @@ export default function ManualAttendancePage() {
     <div>
       <div className="page-header">
         <div className="page-header-text">
-          <h2>Daily Attendance</h2>
-          <p>Enter labour and land names freely. Suggestions never require a selection.</p>
+          <h2>{translateUI("Daily Attendance")}</h2>
+          <p>{translateUI("Enter labour and land names freely. Suggestions never require a selection.")}</p>
         </div>
         <div className="page-actions">
-          <label className="form-label" htmlFor="attendance-date">Date</label>
+          <label className="form-label" htmlFor="attendance-date">{translateUI("Date")}</label>
           <input id="attendance-date" type="date" className="form-control" value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)} />
-          <button type="button" className="btn btn-primary" onClick={openAdd}><Plus size={16} /> Add Entry</button>
+          {canAdd && <button type="button" className="btn btn-primary" onClick={openAdd}><Plus size={16} />{translateUI(" Add Entry")}</button>}
         </div>
       </div>
 
       <div className="stats-grid" style={{ marginBottom: 20 }}>
-        <div className="stat-card"><div><div className="stat-label">Present</div><div className="stat-value">{records.filter((row) => row.status === 'Present').length}</div></div></div>
-        <div className="stat-card"><div><div className="stat-label">Absent</div><div className="stat-value">{records.filter((row) => row.status === 'Absent').length}</div></div></div>
-        <div className="stat-card"><div><div className="stat-label">Half Day</div><div className="stat-value">{records.filter((row) => row.status === 'Half Day').length}</div></div></div>
-        <div className="stat-card"><div><div className="stat-label">Daily Labour Expense</div><div className="stat-value">{formatCurrency(expense)}</div><div className="stat-sub">{formatDisplayDate(selectedDate)}</div></div></div>
+        <div className="stat-card"><div><div className="stat-label">{translateUI("Present")}</div><div className="stat-value">{records.filter((row) => row.status === 'Present').length}</div></div></div>
+        <div className="stat-card"><div><div className="stat-label">{translateUI("Absent")}</div><div className="stat-value">{records.filter((row) => row.status === 'Absent').length}</div></div></div>
+        <div className="stat-card"><div><div className="stat-label">{translateUI("Half Day")}</div><div className="stat-value">{records.filter((row) => row.status === 'Half Day').length}</div></div></div>
+        <div className="stat-card"><div><div className="stat-label">{translateUI("Daily Labour Expense")}</div><div className="stat-value">{formatCurrency(expense)}</div><div className="stat-sub">{formatDisplayDate(selectedDate)}</div></div></div>
       </div>
 
       <div className="card">
         <div className="card-header">
-          <div><h3 className="card-title"><CalendarCheck size={18} color="var(--green-700)" /> Entries for {formatDisplayDate(selectedDate)}</h3><p className="card-subtitle">{records.length} attendance records</p></div>
+          <div><h3 className="card-title"><CalendarCheck size={18} color="var(--green-700)" />{translateUI(" Entries for ")}{formatDisplayDate(selectedDate)}</h3><p className="card-subtitle">{records.length}{translateUI(" attendance records")}</p></div>
         </div>
         <div className="filter-bar">
-          <div className="search-input-wrap"><Search size={16} /><input className="form-control" placeholder="Search labour, land, work, or notes..." value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+          <div className="search-input-wrap"><Search size={16} /><input className="form-control" placeholder={translateUI("Search labour, land, work, or notes...")} value={search} onChange={(event) => setSearch(event.target.value)} /></div>
         </div>
         {loading ? <LoadingSpinner label="Loading attendance..." /> : filtered.length === 0 ? (
-          <div className="empty-state"><div className="empty-state-icon"><CalendarCheck size={22} /></div><h3>No attendance entries</h3><p>Add one or more entries for this date. Names can be entered manually.</p></div>
+          <div className="empty-state"><div className="empty-state-icon"><CalendarCheck size={22} /></div><h3>{translateUI("No attendance entries")}</h3><p>{translateUI("Add one or more entries for this date. Names can be entered manually.")}</p></div>
         ) : (
           <div className="table-responsive">
             <table className="data-table">
-              <thead><tr><th>Labour Name</th><th>Land</th><th>Status</th><th>Work Description</th><th className="text-right">Daily Salary</th><th className="text-right">Earned</th><th>Notes</th><th className="text-right">Actions</th></tr></thead>
+              <thead><tr><th>{translateUI("Labour Name")}</th><th>{translateUI("Land")}</th><th>{translateUI("Status")}</th><th>{translateUI("Work Description")}</th><th className="text-right">{translateUI("Daily Salary")}</th><th className="text-right">{translateUI("Earned")}</th><th>{translateUI("Notes")}</th><th className="text-right">{translateUI("Actions")}</th></tr></thead>
               <tbody>{filtered.map((row) => {
                 const name = row.labourer_name || row.labourers?.name || '—';
                 return <tr key={row.id}>
                   <td><strong>{name}</strong></td>
                   <td>{row.land_name || row.lands?.name || '—'}</td>
-                  <td><span className={`badge ${row.status === 'Present' ? 'badge-green' : row.status === 'Half Day' ? 'badge-amber' : 'badge-gray'}`}>{row.status}</span></td>
+                  <td><span className={`badge ${row.status === 'Present' ? 'badge-green' : row.status === 'Half Day' ? 'badge-amber' : 'badge-gray'}`}>{translateExact(row.status)}</span></td>
                   <td>{row.work_performed || '—'}</td>
                   <td className="text-right">{formatCurrency(row.daily_salary_snapshot)}</td>
                   <td className="text-right"><strong>{formatCurrency(row.earned_salary ?? calculateAttendanceSalary(row.status, row.daily_salary_snapshot))}</strong></td>
                   <td>{row.notes || '—'}</td>
                   <td className="text-right"><div className="row-actions">
-                    <button className="btn btn-ghost btn-icon" title="Edit entry" onClick={() => openEdit(row)}><Pencil size={15} /></button>
-                    <button className="btn btn-ghost btn-icon" title="Delete entry" onClick={() => setDeletingRecord(row)}><Trash2 size={15} color="#dc2626" /></button>
+                    {canEdit && <button className="btn btn-ghost btn-icon" title={translateUI("Edit entry")} onClick={() => openEdit(row)}><Pencil size={15} /></button>}
+                    {canDelete && <button className="btn btn-ghost btn-icon" title={translateUI("Delete entry")} onClick={() => setDeletingRecord(row)}><Trash2 size={15} color="#dc2626" /></button>}
                   </div></td>
                 </tr>;
               })}</tbody>
-              <tfoot><tr><td colSpan={5}>Total expense</td><td className="text-right">{formatCurrency(expense)}</td><td colSpan={2} /></tr></tfoot>
+              <tfoot><tr><td colSpan={5}>{translateUI("Total expense")}</td><td className="text-right">{formatCurrency(expense)}</td><td colSpan={2} /></tr></tfoot>
             </table>
           </div>
         )}
@@ -227,15 +237,15 @@ export default function ManualAttendancePage() {
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editing ? 'Edit Attendance Entry' : 'Add Attendance Entry'}
+        title={editing ? translateUI('Edit Attendance Entry') : translateUI('Add Attendance Entry')}
         footer={<>
-          <button type="button" className="btn btn-secondary" onClick={() => setModalOpen(false)} disabled={saving}>Cancel</button>
-          <button type="submit" form="manual-attendance-form" className="btn btn-primary" disabled={saving}>{saving ? 'Saving...' : 'Save Entry'}</button>
+          <button type="button" className="btn btn-secondary" onClick={() => setModalOpen(false)} disabled={saving}>{translateUI("Cancel")}</button>
+          <button type="submit" form="manual-attendance-form" className="btn btn-primary" disabled={saving}>{saving ? translateUI("Saving...") : translateUI("Save Entry")}</button>
         </>}
       >
         <form id="manual-attendance-form" className="form-grid" onSubmit={save}>
           <div className="form-group">
-            <label className="form-label">Labour Name <span className="required">*</span></label>
+            <label className="form-label">{translateUI("Labour Name ")}<span className="required">{translateUI("*")}</span></label>
             <input className="form-control" list="labour-name-suggestions" value={form.labourer_name} onChange={(event) => {
               const nextName = event.target.value;
               const known = labourers.find((item) => normalized(item.name) === normalized(nextName));
@@ -247,10 +257,10 @@ export default function ManualAttendancePage() {
               }));
             }} required autoComplete="off" />
             <datalist id="labour-name-suggestions">{labourerSuggestions.map((name) => <option key={name} value={name} />)}</datalist>
-            <span className="form-hint">Optional suggestions from prior records; you may type any name.</span>
+            <span className="form-hint">{translateUI("Optional suggestions from prior records; you may type any name.")}</span>
           </div>
           <div className="form-group">
-            <label className="form-label">Link to labour profile (optional)</label>
+            <label className="form-label">{translateUI("Link to labour profile (optional)")}</label>
             <select className="form-control" value={form.labourer_id} onChange={(event) => {
               const profile = labourers.find((item) => item.id === event.target.value);
               setForm((current) => ({
@@ -260,12 +270,12 @@ export default function ManualAttendancePage() {
                 daily_salary_snapshot: profile && !editing ? String(profile.daily_salary) : current.daily_salary_snapshot,
               }));
             }}>
-              <option value="">Keep as manually entered name</option>
+              <option value="">{translateUI("Keep as manually entered name")}</option>
               {labourers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </div>
           <div className="form-group">
-            <label className="form-label">Land Name</label>
+            <label className="form-label">{translateUI("Land Name")}</label>
             <input className="form-control" list="land-name-suggestions" value={form.land_name} onChange={(event) => {
               const nextName = event.target.value;
               const linkedLand = lands.find((item) => normalized(item.name) === normalized(nextName));
@@ -278,25 +288,25 @@ export default function ManualAttendancePage() {
             <datalist id="land-name-suggestions">{landSuggestions.map((name) => <option key={name} value={name} />)}</datalist>
           </div>
           <div className="form-group">
-            <label className="form-label">Attendance</label>
-            <select className="form-control" value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}>{STATUSES.map((status) => <option key={status}>{status}</option>)}</select>
+            <label className="form-label">{translateUI("Attendance")}</label>
+            <select className="form-control" value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}>{STATUSES.map((status) => <option key={status} value={status}>{translateExact(status)}</option>)}</select>
           </div>
           <div className="form-group">
-            <label className="form-label">Daily Salary (₹)</label>
-            <input type="number" min="0" step="0.01" className="form-control" value={form.daily_salary_snapshot} onChange={(event) => setForm({ ...form, daily_salary_snapshot: event.target.value })} required />
-            <span className="form-hint">Saved on this record so later salary changes do not affect its history. Earned: {formatCurrency(calculateAttendanceSalary(form.status, form.daily_salary_snapshot))}</span>
+            <label className="form-label">{translateUI("Daily Salary (₹)")}</label>
+            <input type="number" min="0" step="0.01" className="form-control" value={form.daily_salary_snapshot} onChange={(event) => setForm({ ...form, daily_salary_snapshot: event.target.value })} readOnly={!canAdjustSalary && Boolean(form.labourer_id)} required />
+            <span className="form-hint">{translateUI("Saved on this record so later salary changes do not affect its history. Earned: ")}{formatCurrency(calculateAttendanceSalary(form.status, form.daily_salary_snapshot))}</span>
           </div>
           <div className="form-group full-width">
-            <label className="form-label">Work Description</label>
-            <input className="form-control" value={form.work_performed} onChange={(event) => setForm({ ...form, work_performed: event.target.value })} placeholder="Describe the work performed" />
+            <label className="form-label">{translateUI("Work Description")}</label>
+            <input className="form-control" value={form.work_performed} onChange={(event) => setForm({ ...form, work_performed: event.target.value })} placeholder={translateUI("Describe the work performed")} />
           </div>
           <div className="form-group full-width">
-            <label className="form-label">Notes</label>
+            <label className="form-label">{translateUI("Notes")}</label>
             <textarea className="form-control" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
           </div>
         </form>
       </Modal>
-      <ConfirmDialog isOpen={Boolean(deletingRecord)} onClose={() => setDeletingRecord(null)} onConfirm={remove} loading={deleting} title="Delete Attendance Entry" confirmLabel="Delete" message={`Delete attendance entry for ${deletingRecord?.labourer_name || deletingRecord?.labourers?.name || 'this labourer'}?`} />
+      <ConfirmDialog isOpen={Boolean(deletingRecord)} onClose={() => setDeletingRecord(null)} onConfirm={remove} loading={deleting} title={translateUI("Delete Attendance Entry")} confirmLabel="Delete" message={`Delete attendance entry for ${deletingRecord?.labourer_name || deletingRecord?.labourers?.name || 'this labourer'}?`} />
     </div>
   );
 }

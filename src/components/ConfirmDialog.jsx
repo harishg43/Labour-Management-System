@@ -1,5 +1,6 @@
 import { AlertTriangle } from 'lucide-react';
 import Modal from './Modal';
+import { t as translateUI } from '../utils/i18n';
 
 export default function ConfirmDialog({
   isOpen,
@@ -15,7 +16,7 @@ export default function ConfirmDialog({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={title}
+      title={translateUI(title)}
       size="sm"
       footer={
         <>
@@ -24,16 +25,14 @@ export default function ConfirmDialog({
             className="btn btn-secondary"
             onClick={onClose}
             disabled={loading}
-          >
-            Cancel
-          </button>
+          >{translateUI("Cancel")}</button>
           <button
             type="button"
             className={`btn ${variant === 'danger' ? 'btn-danger' : 'btn-primary'}`}
             onClick={onConfirm}
             disabled={loading}
           >
-            {loading ? 'Processing...' : confirmLabel}
+            {loading ? translateUI('Processing...') : translateUI(confirmLabel)}
           </button>
         </>
       }
@@ -55,7 +54,7 @@ export default function ConfirmDialog({
           <AlertTriangle size={20} />
         </div>
         <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '14px' }}>
-          {message}
+          {translateUI(message)}
         </p>
       </div>
     </Modal>

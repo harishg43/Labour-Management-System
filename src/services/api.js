@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { getFunctionError } from '../utils/supabaseErrors';
 
 function assertClient() {
   if (!supabase) {
@@ -20,7 +21,14 @@ export async function fetchMyProfile(userId) {
     .eq('id', userId)
     .maybeSingle();
   if (error) throw error;
-  return data;
+  if (!data) return data;
+  const { data: estate, error: estateError } = await supabase
+    .from('estates')
+    .select('name')
+    .eq('id', data.owner_id)
+    .maybeSingle();
+  if (estateError) throw estateError;
+  return { ...data, estate_name: estate?.name || data.plantation_name };
 }
 
 export async function updateMyProfile(userId, updates) {
@@ -32,6 +40,38 @@ export async function updateMyProfile(userId, updates) {
     .select()
     .single();
   if (error) throw error;
+  return data;
+}
+
+export async function fetchOwnerMembers(ownerId) {
+  assertClient();
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, full_name, mobile_number, role, is_active, permissions, created_at')
+    .eq('owner_id', ownerId)
+    .in('role', ['manager', 'user'])
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function fetchOwnerActivity() {
+  assertClient();
+  const { data, error } = await supabase
+    .from('activity_logs')
+    .select('id, actor_name, actor_role, action, module, record_id, created_at')
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return data || [];
+}
+
+export async function manageEstateMember(payload) {
+  assertClient();
+  const { data, error } = await supabase.functions.invoke('manage-member', {
+    body: payload,
+  });
+  if (error) throw await getFunctionError(error);
   return data;
 }
 
@@ -428,7 +468,17 @@ export async function uploadSalaryPaymentScreenshot(file) {
     throw new Error('Sign in as an administrator to upload payment screenshots.');
   }
 
-  const path = `${userData.user.id}/${crypto.randomUUID()}.${extension}`;
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles')
+    .select('owner_id, is_active')
+    .eq('id', userData.user.id)
+    .single();
+  if (profileError) throw profileError;
+  if (!profile.owner_id || !profile.is_active) {
+    throw new Error('An active estate membership is required to upload a payment screenshot.');
+  }
+
+  const path = `${profile.owner_id}/${userData.user.id}/${crypto.randomUUID()}.${extension}`;
   const { data, error } = await supabase.storage
     .from(PAYMENT_SCREENSHOT_BUCKET)
     .upload(path, file, {

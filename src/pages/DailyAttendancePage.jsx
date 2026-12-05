@@ -1,3 +1,4 @@
+import { t as translateUI, translateExact } from '../utils/i18n';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -337,18 +338,13 @@ export default function DailyAttendancePage() {
     <div>
       <div className="page-header">
         <div className="page-header-text">
-          <h2>Daily Attendance &amp; Work Entry</h2>
-          <p>
-            Quickly record attendance for multiple labourers on{' '}
-            <strong>{formatDisplayDate(selectedDate)}</strong> with automatic salary
-            calculation
-          </p>
+          <h2>{translateUI("Daily Attendance & Work Entry")}</h2>
+          <p>{translateUI("Quickly record attendance for multiple labourers on")}{' '}
+            <strong>{formatDisplayDate(selectedDate)}</strong>{translateUI("with automatic salary calculation")}</p>
         </div>
         <div className="page-actions">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <label htmlFor="att-date" className="form-label" style={{ margin: 0 }}>
-              Date:
-            </label>
+            <label htmlFor="att-date" className="form-label" style={{ margin: 0 }}>{translateUI("Date:")}</label>
             <input
               id="att-date"
               type="date"
@@ -363,9 +359,7 @@ export default function DailyAttendancePage() {
             className="btn btn-secondary"
             onClick={openSingleAddModal}
           >
-            <PlusCircle size={15} />
-            Single Entry
-          </button>
+            <PlusCircle size={15} />{translateUI("Single Entry")}</button>
         </div>
       </div>
 
@@ -373,31 +367,31 @@ export default function DailyAttendancePage() {
       <div className="stats-grid" style={{ marginBottom: 20 }}>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Marked Present</div>
+            <div className="stat-label">{translateUI("Marked Present")}</div>
             <div className="stat-value">{dayStats.present}</div>
           </div>
-          <span className="badge badge-green">100% Wage</span>
+          <span className="badge badge-green">{translateUI("100% Wage")}</span>
         </div>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Half Day</div>
+            <div className="stat-label">{translateUI("Half Day")}</div>
             <div className="stat-value">{dayStats.halfDay}</div>
           </div>
-          <span className="badge badge-amber">50% Wage</span>
+          <span className="badge badge-amber">{translateUI("50% Wage")}</span>
         </div>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Absent</div>
+            <div className="stat-label">{translateUI("Absent")}</div>
             <div className="stat-value">{dayStats.absent}</div>
           </div>
-          <span className="badge badge-red">₹0 Wage</span>
+          <span className="badge badge-red">{translateUI("₹0 Wage")}</span>
         </div>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Total Expense ({formatDisplayDate(selectedDate)})</div>
+            <div className="stat-label">{translateUI("Total Expense (")}{formatDisplayDate(selectedDate)}{translateUI(")")}</div>
             <div className="stat-value">{formatCurrency(dayStats.expense)}</div>
           </div>
-          <span className="badge badge-blue">{attendanceRows.length} Recorded</span>
+          <span className="badge badge-blue">{attendanceRows.length}{translateUI(" Recorded")}</span>
         </div>
       </div>
 
@@ -410,12 +404,8 @@ export default function DailyAttendancePage() {
             <div className="card-header">
               <div>
                 <h3 className="card-title">
-                  <CheckSquare size={18} color="var(--green-700)" />
-                  Quick Daily Attendance Entry ({unmarkedActiveLabourers.length} Remaining)
-                </h3>
-                <p className="card-subtitle">
-                  Already-recorded labourers are automatically excluded to prevent duplicates.
-                  {!canAdjustSalary && ' Daily salary adjustment requires Admin/Adjust permission.'}
+                  <CheckSquare size={18} color="var(--green-700)" />{translateUI("Quick Daily Attendance Entry (")}{unmarkedActiveLabourers.length}{translateUI("Remaining)")}</h3>
+                <p className="card-subtitle">{translateUI("Already-recorded labourers are automatically excluded to prevent duplicates.")}{!canAdjustSalary && ' Daily salary adjustment requires Admin/Adjust permission.'}
                 </p>
               </div>
               {unmarkedActiveLabourers.length > 0 && (
@@ -425,11 +415,10 @@ export default function DailyAttendancePage() {
                     style={{ width: 'auto' }}
                     value={bulkDefaultWork}
                     onChange={(e) => applyWorkToAllUnmarked(e.target.value)}
-                    title="Apply work category to all unmarked rows"
+                    title={translateUI("Apply work category to all unmarked rows")}
                   >
                     {categoryOptions.map((c) => (
-                      <option key={c.name} value={c.name}>
-                        Set All Work: {c.name}
+                      <option key={c.name} value={c.name}>{translateUI("Set All Work:")}{c.name}
                       </option>
                     ))}
                   </select>
@@ -437,9 +426,7 @@ export default function DailyAttendancePage() {
                     type="button"
                     className="btn btn-sm btn-soft"
                     onClick={() => applyStatusToSelected('Present')}
-                  >
-                    All Present
-                  </button>
+                  >{translateUI("All Present")}</button>
                   <button
                     type="button"
                     className="btn btn-primary"
@@ -476,18 +463,17 @@ export default function DailyAttendancePage() {
                           type="checkbox"
                           checked={allUnmarkedSelected}
                           onChange={(e) => toggleSelectAll(e.target.checked)}
-                          aria-label="Select all unmarked labourers"
+                          aria-label={translateUI("Select all unmarked labourers")}
                         />
                       </th>
-                      <th>Labourer</th>
-                      <th>Attendance Status</th>
-                      <th>Work Performed</th>
-                      <th>
-                        Daily Salary{' '}
-                        {!canAdjustSalary && <Lock size={12} title="Locked by permissions" />}
+                      <th>{translateUI("Labourer")}</th>
+                      <th>{translateUI("Attendance Status")}</th>
+                      <th>{translateUI("Work Performed")}</th>
+                      <th>{translateUI("Daily Salary")}{' '}
+                        {!canAdjustSalary && <Lock size={12} title={translateUI("Locked by permissions")} />}
                       </th>
-                      <th className="text-right">Earned</th>
-                      <th>Notes</th>
+                      <th className="text-right">{translateUI("Earned")}</th>
+                      <th>{translateUI("Notes")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -539,7 +525,7 @@ export default function DailyAttendancePage() {
                                     className={`status-pill-btn ${cls}`}
                                     onClick={() => updateDraft(l.id, { status: st })}
                                   >
-                                    {st}
+                                    {translateExact(st)}
                                   </button>
                                 );
                               })}
@@ -587,7 +573,7 @@ export default function DailyAttendancePage() {
                               type="text"
                               className="form-control"
                               style={{ minWidth: 135 }}
-                              placeholder="Optional notes"
+                              placeholder={translateUI("Optional notes")}
                               value={d.notes}
                               onChange={(e) =>
                                 updateDraft(l.id, { notes: e.target.value })
@@ -607,12 +593,10 @@ export default function DailyAttendancePage() {
           <div className="card">
             <div className="card-header">
               <div>
-                <h3 className="card-title">
-                  Recorded Attendance — {formatDisplayDate(selectedDate)}
+                <h3 className="card-title">{translateUI("Recorded Attendance —")}{formatDisplayDate(selectedDate)}
                 </h3>
                 <p className="card-subtitle">
-                  {attendanceRows.length} attendance entries recorded for this date
-                </p>
+                  {attendanceRows.length}{translateUI("attendance entries recorded for this date")}</p>
               </div>
             </div>
 
@@ -622,7 +606,7 @@ export default function DailyAttendancePage() {
                 <input
                   type="text"
                   className="form-control"
-                  placeholder="Filter by labourer name, ID, or work performed..."
+                  placeholder={translateUI("Filter by labourer name, ID, or work performed...")}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -633,10 +617,10 @@ export default function DailyAttendancePage() {
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
               >
-                <option value="All">All Statuses</option>
-                <option value="Present">Present</option>
-                <option value="Half Day">Half Day</option>
-                <option value="Absent">Absent</option>
+                <option value="All">{translateUI("All Statuses")}</option>
+                <option value="Present">{translateUI("Present")}</option>
+                <option value="Half Day">{translateUI("Half Day")}</option>
+                <option value="Absent">{translateUI("Absent")}</option>
               </select>
             </div>
 
@@ -645,22 +629,22 @@ export default function DailyAttendancePage() {
                 <div className="empty-state-icon">
                   <CalendarCheck size={22} />
                 </div>
-                <h3>No attendance records for {formatDisplayDate(selectedDate)}</h3>
-                <p>Use the Quick Daily Attendance Entry panel above to record attendance.</p>
+                <h3>{translateUI("No attendance records for ")}{formatDisplayDate(selectedDate)}</h3>
+                <p>{translateUI("Use the Quick Daily Attendance Entry panel above to record attendance.")}</p>
               </div>
             ) : (
               <div className="table-responsive">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Labour ID</th>
-                      <th>Labour Name</th>
-                      <th>Status</th>
-                      <th>Work Performed</th>
-                      <th className="text-right">Daily Salary</th>
-                      <th className="text-right">Earned Salary</th>
-                      <th>Notes</th>
-                      <th className="text-right">Actions</th>
+                      <th>{translateUI("Labour ID")}</th>
+                      <th>{translateUI("Labour Name")}</th>
+                      <th>{translateUI("Status")}</th>
+                      <th>{translateUI("Work Performed")}</th>
+                      <th className="text-right">{translateUI("Daily Salary")}</th>
+                      <th className="text-right">{translateUI("Earned Salary")}</th>
+                      <th>{translateUI("Notes")}</th>
+                      <th className="text-right">{translateUI("Actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -689,9 +673,7 @@ export default function DailyAttendancePage() {
                             <span
                               className="badge badge-blue"
                               style={{ marginLeft: 6, fontSize: 10.5 }}
-                            >
-                              Adjusted
-                            </span>
+                            >{translateUI("Adjusted")}</span>
                           )}
                         </td>
                         <td className="text-right">
@@ -705,7 +687,7 @@ export default function DailyAttendancePage() {
                             <button
                               type="button"
                               className="btn btn-ghost btn-icon"
-                              title="Edit Attendance"
+                              title={translateUI("Edit Attendance")}
                               onClick={() => openEditModal(row)}
                             >
                               <Edit2 size={16} />
@@ -713,7 +695,7 @@ export default function DailyAttendancePage() {
                             <button
                               type="button"
                               className="btn btn-ghost btn-icon"
-                              title="Delete Attendance"
+                              title={translateUI("Delete Attendance")}
                               onClick={() => setConfirmDelete({ open: true, row })}
                             >
                               <Trash2 size={16} color="#dc2626" />
@@ -725,8 +707,7 @@ export default function DailyAttendancePage() {
                   </tbody>
                   <tfoot>
                     <tr>
-                      <td colSpan={5} className="text-right">
-                        Total Earned on {formatDisplayDate(selectedDate)}
+                      <td colSpan={5} className="text-right">{translateUI("Total Earned on")}{formatDisplayDate(selectedDate)}
                       </td>
                       <td className="text-right">
                         {formatCurrency(
@@ -762,9 +743,7 @@ export default function DailyAttendancePage() {
               className="btn btn-secondary"
               onClick={() => setEditModalOpen(false)}
               disabled={savingSingle}
-            >
-              Cancel
-            </button>
+            >{translateUI("Cancel")}</button>
             <button
               type="submit"
               form="single-attendance-form"
@@ -778,7 +757,7 @@ export default function DailyAttendancePage() {
       >
         <form id="single-attendance-form" onSubmit={handleSaveSingle} className="form-grid">
           <div className="form-group full-width">
-            <label className="form-label">Labourer</label>
+            <label className="form-label">{translateUI("Labourer")}</label>
             {editingRow ? (
               <input
                 type="text"
@@ -801,15 +780,14 @@ export default function DailyAttendancePage() {
               >
                 {unmarkedActiveLabourers.map((l) => (
                   <option key={l.id} value={l.id}>
-                    {l.name} ({l.labour_code}) — {formatCurrency(l.daily_salary)}/day
-                  </option>
+                    {l.name}{translateUI(" (")}{l.labour_code}{translateUI(") — ")}{formatCurrency(l.daily_salary)}{translateUI("/day")}</option>
                 ))}
               </select>
             )}
           </div>
 
           <div className="form-group">
-            <label className="form-label">Attendance Status</label>
+            <label className="form-label">{translateUI("Attendance Status")}</label>
             <select
               className="form-control"
               value={singleForm.status}
@@ -819,14 +797,14 @@ export default function DailyAttendancePage() {
             >
               {ATTENDANCE_STATUSES.map((st) => (
                 <option key={st} value={st}>
-                  {st}
+                  {translateExact(st)}
                 </option>
               ))}
             </select>
           </div>
 
           <div className="form-group">
-            <label className="form-label">Work Performed</label>
+            <label className="form-label">{translateUI("Work Performed")}</label>
             <select
               className="form-control"
               value={singleForm.work_performed}
@@ -843,9 +821,8 @@ export default function DailyAttendancePage() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">
-              Daily Salary (₹){' '}
-              {!canAdjustSalary && <Lock size={12} title="Admin permission required" />}
+            <label className="form-label">{translateUI("Daily Salary (₹)")}{' '}
+              {!canAdjustSalary && <Lock size={12} title={translateUI("Admin permission required")} />}
             </label>
             <input
               type="number"
@@ -858,8 +835,7 @@ export default function DailyAttendancePage() {
                 setSingleForm({ ...singleForm, daily_salary_snapshot: e.target.value })
               }
             />
-            <span className="form-hint">
-              Calculated Earned Salary:{' '}
+            <span className="form-hint">{translateUI("Calculated Earned Salary:")}{' '}
               <strong>
                 {formatCurrency(
                   calculateAttendanceSalary(
@@ -872,10 +848,10 @@ export default function DailyAttendancePage() {
           </div>
 
           <div className="form-group full-width">
-            <label className="form-label">Notes</label>
+            <label className="form-label">{translateUI("Notes")}</label>
             <textarea
               className="form-control"
-              placeholder="Optional block number, harvest remarks, etc."
+              placeholder={translateUI("Optional block number, harvest remarks, etc.")}
               value={singleForm.notes}
               onChange={(e) => setSingleForm({ ...singleForm, notes: e.target.value })}
             />
@@ -888,7 +864,7 @@ export default function DailyAttendancePage() {
         onClose={() => setConfirmDelete({ open: false, row: null })}
         onConfirm={handleDeleteRow}
         loading={deleting}
-        title="Delete Attendance Record"
+        title={translateUI("Delete Attendance Record")}
         confirmLabel="Delete"
         message={`Remove attendance record for ${confirmDelete.row?.labourers?.name} on ${formatDisplayDate(selectedDate)}?`}
       />

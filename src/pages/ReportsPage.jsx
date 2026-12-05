@@ -1,3 +1,4 @@
+import { t as translateUI, translateExact } from '../utils/i18n';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, FileSpreadsheet, FileText } from 'lucide-react';
 import LoadingSpinner from '../components/LoadingSpinner';
@@ -178,7 +179,7 @@ export default function ReportsPage({ defaultReport = 'daily' }) {
         const landName = row.land_name || row.lands?.name || 'Unassigned';
         item._lands.add(landName);
         const dayEntries = item._days[row.attendance_date] || [];
-        dayEntries.push(`${row.status}${row.work_performed ? `: ${row.work_performed}` : ''} [${landName}]`);
+        dayEntries.push(`${translateExact(row.status)}${row.work_performed ? `: ${row.work_performed}` : ''} [${landName}]`);
         item._days[row.attendance_date] = dayEntries;
         if (row.status === 'Present') item['Present Days'] += 1;
         if (row.status === 'Absent') item['Absent Days'] += 1;
@@ -329,79 +330,79 @@ export default function ReportsPage({ defaultReport = 'daily' }) {
     <div>
       <div className="page-header">
         <div className="page-header-text">
-          <h2>Reports</h2>
-          <p>Daily, Sunday–Saturday weekly, monthly, land-wise, and combined estate reports.</p>
+          <h2>{translateUI("Reports")}</h2>
+          <p>{translateUI("Daily, Sunday–Saturday weekly, monthly, land-wise, and combined estate reports.")}</p>
         </div>
         <div className="page-actions">
-          <button type="button" className="btn btn-secondary" onClick={doExportPDF} disabled={loading}><Download size={15} /> PDF</button>
-          <button type="button" className="btn btn-primary" onClick={doExportExcel} disabled={loading}><FileSpreadsheet size={15} /> Excel</button>
+          <button type="button" className="btn btn-secondary" onClick={doExportPDF} disabled={loading}><Download size={15} />{translateUI(" PDF")}</button>
+          <button type="button" className="btn btn-primary" onClick={doExportExcel} disabled={loading}><FileSpreadsheet size={15} />{translateUI(" Excel")}</button>
         </div>
       </div>
 
       <div className="card" style={{ marginBottom: 20 }}>
         <div className="card-body" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'end' }}>
           <div className="form-group">
-            <label className="form-label">Report Type</label>
-            <select className="form-control" value={reportType} onChange={(event) => setReportType(event.target.value)}>{REPORTS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
+            <label className="form-label">{translateUI("Report Type")}</label>
+            <select className="form-control" value={reportType} onChange={(event) => setReportType(event.target.value)}>{REPORTS.map((item) => <option key={item.value} value={item.value}>{translateUI(item.label)}</option>)}</select>
           </div>
           {reportType === 'individual' && (
             <>
-              <div className="form-group"><label className="form-label">Labour Name</label><input className="form-control" list="report-labour-suggestions" value={individualName} onChange={(event) => setIndividualName(event.target.value)} /><datalist id="report-labour-suggestions">{Array.from(new Set(attendance.map((row) => row.labourer_name || row.labourers?.name).filter(Boolean))).map((name) => <option key={name} value={name} />)}</datalist></div>
-              <div className="form-group"><label className="form-label">From</label><input type="date" className="form-control" value={individualFrom} onChange={(event) => setIndividualFrom(event.target.value)} /></div>
-              <div className="form-group"><label className="form-label">To</label><input type="date" className="form-control" value={individualTo} onChange={(event) => setIndividualTo(event.target.value)} /></div>
+              <div className="form-group"><label className="form-label">{translateUI("Labour Name")}</label><input className="form-control" list="report-labour-suggestions" value={individualName} onChange={(event) => setIndividualName(event.target.value)} /><datalist id="report-labour-suggestions">{Array.from(new Set(attendance.map((row) => row.labourer_name || row.labourers?.name).filter(Boolean))).map((name) => <option key={name} value={name} />)}</datalist></div>
+              <div className="form-group"><label className="form-label">{translateUI("From")}</label><input type="date" className="form-control" value={individualFrom} onChange={(event) => setIndividualFrom(event.target.value)} /></div>
+              <div className="form-group"><label className="form-label">{translateUI("To")}</label><input type="date" className="form-control" value={individualTo} onChange={(event) => setIndividualTo(event.target.value)} /></div>
             </>
           )}
           {reportType === 'land' && (
-            <div className="form-group"><label className="form-label">Land Report Period</label><select className="form-control" value={landPeriod} onChange={(event) => setLandPeriod(event.target.value)}><option value="weekly">Weekly (Sunday–Saturday)</option><option value="monthly">Monthly</option></select></div>
+            <div className="form-group"><label className="form-label">{translateUI("Land Report Period")}</label><select className="form-control" value={landPeriod} onChange={(event) => setLandPeriod(event.target.value)}><option value="weekly">{translateUI("Weekly (Sunday–Saturday)")}</option><option value="monthly">{translateUI("Monthly")}</option></select></div>
           )}
           {reportType === 'combined' && (
-            <div className="form-group"><label className="form-label">Combined Report Period</label><select className="form-control" value={combinedPeriod} onChange={(event) => setCombinedPeriod(event.target.value)}><option value="daily">Daily</option><option value="weekly">Weekly (Sunday–Saturday)</option><option value="monthly">Monthly</option></select></div>
+            <div className="form-group"><label className="form-label">{translateUI("Combined Report Period")}</label><select className="form-control" value={combinedPeriod} onChange={(event) => setCombinedPeriod(event.target.value)}><option value="daily">{translateUI("Daily")}</option><option value="weekly">{translateUI("Weekly (Sunday–Saturday)")}</option><option value="monthly">{translateUI("Monthly")}</option></select></div>
           )}
           {reportType !== 'individual' && (reportType === 'monthly' || (reportType === 'land' && landPeriod === 'monthly') || (reportType === 'combined' && combinedPeriod === 'monthly')) ? (
-            <div className="form-group"><label className="form-label">Month</label><input type="month" className="form-control" value={month} onChange={(event) => setMonth(event.target.value)} /></div>
+            <div className="form-group"><label className="form-label">{translateUI("Month")}</label><input type="month" className="form-control" value={month} onChange={(event) => setMonth(event.target.value)} /></div>
           ) : reportType !== 'individual' ? (
-            <div className="form-group"><label className="form-label">{reportType === 'weekly' || reportType === 'land' || (reportType === 'combined' && combinedPeriod === 'weekly') ? 'Choose any week date' : 'Date'}</label><input type="date" className="form-control" value={referenceDate} onChange={(event) => setReferenceDate(event.target.value)} /></div>
+            <div className="form-group"><label className="form-label">{reportType === 'weekly' || reportType === 'land' || (reportType === 'combined' && combinedPeriod === 'weekly') ? translateUI("Choose any week date") : translateUI("Date")}</label><input type="date" className="form-control" value={referenceDate} onChange={(event) => setReferenceDate(event.target.value)} /></div>
           ) : null}
           {(reportType === 'land' || reportType === 'monthly') && (
-            <div className="form-group"><label className="form-label">Land Filter</label><select className="form-control" value={landFilter} onChange={(event) => setLandFilter(event.target.value)}><option value="All">All Lands</option>{lands.map((land) => <option key={land.id} value={land.id}>{land.name}</option>)}<option value="Unassigned">Unassigned / Manual land names</option></select></div>
+            <div className="form-group"><label className="form-label">{translateUI("Land Filter")}</label><select className="form-control" value={landFilter} onChange={(event) => setLandFilter(event.target.value)}><option value="All">{translateUI("All Lands")}</option>{lands.map((land) => <option key={land.id} value={land.id}>{land.name}</option>)}<option value="Unassigned">{translateUI("Unassigned / Manual land names")}</option></select></div>
           )}
-          {reportType !== 'individual' && <div className="form-group"><span className="form-label">Period</span><strong>{range.start} – {range.end}</strong></div>}
+          {reportType !== 'individual' && <div className="form-group"><span className="form-label">{translateUI("Period")}</span><strong>{range.start}{translateUI(" – ")}{range.end}</strong></div>}
         </div>
       </div>
 
       <div className="stats-grid" style={{ marginBottom: 20 }}>
-        <div className="stat-card"><div><div className="stat-label">{reportType === 'individual' ? 'Attendance Earnings' : 'Labour Expense'}</div><div className="stat-value">{formatCurrency(totalExpense)}</div></div><div className="stat-icon stat-icon-green"><FileText size={21} /></div></div>
-        <div className="stat-card"><div><div className="stat-label">Attendance Entries</div><div className="stat-value">{matchingEntries.length}</div></div></div>
-        <div className="stat-card"><div><div className="stat-label">Present / Half Day</div><div className="stat-value">{matchingEntries.filter((row) => row.status === 'Present').length} / {matchingEntries.filter((row) => row.status === 'Half Day').length}</div></div></div>
-        <div className="stat-card"><div><div className="stat-label">{reportType === 'individual' ? 'Advances / Paid' : 'Lands with Entries'}</div><div className="stat-value">{reportType === 'individual' ? `${formatCurrency(individualTransactions.totalAdvances)} / ${formatCurrency(individualTransactions.totalPaid)}` : expensesByLand.length}</div></div></div>
-        {reportType === 'individual' && <div className="stat-card"><div><div className="stat-label">Remaining Balance</div><div className="stat-value">{formatCurrency(totalExpense - individualTransactions.totalAdvances - individualTransactions.totalPaid)}</div></div></div>}
+        <div className="stat-card"><div><div className="stat-label">{reportType === 'individual' ? translateUI("Attendance Earnings") : translateUI("Labour Expense")}</div><div className="stat-value">{formatCurrency(totalExpense)}</div></div><div className="stat-icon stat-icon-green"><FileText size={21} /></div></div>
+        <div className="stat-card"><div><div className="stat-label">{translateUI("Attendance Entries")}</div><div className="stat-value">{matchingEntries.length}</div></div></div>
+        <div className="stat-card"><div><div className="stat-label">{translateUI("Present / Half Day")}</div><div className="stat-value">{matchingEntries.filter((row) => row.status === 'Present').length}{translateUI(" / ")}{matchingEntries.filter((row) => row.status === 'Half Day').length}</div></div></div>
+        <div className="stat-card"><div><div className="stat-label">{reportType === 'individual' ? translateUI("Advances / Paid") : translateUI("Lands with Entries")}</div><div className="stat-value">{reportType === 'individual' ? `${formatCurrency(individualTransactions.totalAdvances)} / ${formatCurrency(individualTransactions.totalPaid)}` : expensesByLand.length}</div></div></div>
+        {reportType === 'individual' && <div className="stat-card"><div><div className="stat-label">{translateUI("Remaining Balance")}</div><div className="stat-value">{formatCurrency(totalExpense - individualTransactions.totalAdvances - individualTransactions.totalPaid)}</div></div></div>}
       </div>
 
       <div className="card">
-        <div className="card-header"><div><h3 className="card-title">{title}</h3><p className="card-subtitle">{reportType === 'individual' ? `${range.label} • ${individualFrom || 'From earliest'} to ${individualTo || 'Today'}` : `${range.start} to ${range.end}`} • {exportRows.length} rows</p></div></div>
+        <div className="card-header"><div><h3 className="card-title">{translateUI(title)}</h3><p className="card-subtitle">{reportType === 'individual' ? `${range.label} • ${individualFrom || 'From earliest'} to ${individualTo || 'Today'}` : `${range.start} to ${range.end}`}{translateUI(" • ")}{exportRows.length}{translateUI(" rows")}</p></div></div>
         {loading ? <LoadingSpinner label="Preparing report..." /> : exportRows.length === 0 ? (
-          <div className="empty-state"><h3>No records in this period</h3><p>Try another date range or add attendance entries.</p></div>
+          <div className="empty-state"><h3>{translateUI("No records in this period")}</h3><p>{translateUI("Try another date range or add attendance entries.")}</p></div>
         ) : reportType === 'weekly' ? (
           <div className="table-responsive">
             <table className="data-table">
-              <thead><tr>{Object.keys(exportRows[0]).map((key) => <th key={key}>{key}</th>)}</tr></thead>
-              <tbody>{exportRows.map((row, index) => <tr key={`${row['Labour Name']}-${index}`}>{Object.entries(row).map(([key, value]) => <td key={key}>{key.includes('(INR)') ? formatCurrency(value) : value}</td>)}</tr>)}</tbody>
-              <tfoot><tr><td colSpan={Object.keys(exportRows[0]).length - 1}>Combined weekly remaining balance</td><td>{formatCurrency(reportRows.reduce((sum, row) => sum + Number(row['Remaining Balance (INR)'] || 0), 0))}</td></tr></tfoot>
+              <thead><tr>{Object.keys(exportRows[0]).map((key) => <th key={key}>{translateUI(key)}</th>)}</tr></thead>
+              <tbody>{exportRows.map((row, index) => <tr key={`${row['Labour Name']}-${index}`}>{Object.entries(row).map(([key, value]) => <td key={key}>{key.includes('(INR)') ? formatCurrency(value) : key === 'Status' ? translateExact(value) : value}</td>)}</tr>)}</tbody>
+              <tfoot><tr><td colSpan={Object.keys(exportRows[0]).length - 1}>{translateUI("Combined weekly remaining balance")}</td><td>{formatCurrency(reportRows.reduce((sum, row) => sum + Number(row['Remaining Balance (INR)'] || 0), 0))}</td></tr></tfoot>
             </table>
           </div>
         ) : reportType === 'land' || reportType === 'combined' || reportType === 'monthly' ? (
           <div className="table-responsive">
             <table className="data-table">
-              <thead><tr><th>Land</th><th>Location</th><th className="text-right">Entries</th><th className="text-right">Expense</th></tr></thead>
+              <thead><tr><th>{translateUI("Land")}</th><th>{translateUI("Location")}</th><th className="text-right">{translateUI("Entries")}</th><th className="text-right">{translateUI("Expense")}</th></tr></thead>
               <tbody>{expensesByLand.map((row) => <tr key={`${row.name}-${row.location}`}><td>{row.name}</td><td>{row.location || '-'}</td><td className="text-right">{row.entries}</td><td className="text-right">{formatCurrency(row.expense)}</td></tr>)}</tbody>
-              <tfoot><tr><td colSpan={3}>Combined Estate Expense</td><td className="text-right">{formatCurrency(totalExpense)}</td></tr></tfoot>
+              <tfoot><tr><td colSpan={3}>{translateUI("Combined Estate Expense")}</td><td className="text-right">{formatCurrency(totalExpense)}</td></tr></tfoot>
             </table>
           </div>
         ) : (
           <div className="table-responsive">
             <table className="data-table">
-              <thead><tr>{Object.keys(exportRows[0]).map((key) => <th key={key}>{key}</th>)}</tr></thead>
-              <tbody>{exportRows.map((row, index) => <tr key={`${row.Date}-${index}`}>{Object.entries(row).map(([key, value]) => <td key={key}>{key.includes('(INR)') && value !== '' ? formatCurrency(value) : value}</td>)}</tr>)}</tbody>
+              <thead><tr>{Object.keys(exportRows[0]).map((key) => <th key={key}>{translateUI(key)}</th>)}</tr></thead>
+              <tbody>{exportRows.map((row, index) => <tr key={`${row.Date}-${index}`}>{Object.entries(row).map(([key, value]) => <td key={key}>{key.includes('(INR)') && value !== '' ? formatCurrency(value) : key === 'Status' ? translateExact(value) : value}</td>)}</tr>)}</tbody>
             </table>
           </div>
         )}

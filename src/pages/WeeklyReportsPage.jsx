@@ -1,3 +1,4 @@
+import { t as translateUI, translateExact } from '../utils/i18n';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -207,10 +208,9 @@ export default function WeeklyReportsPage() {
     <div>
       <div className="page-header">
         <div className="page-header-text">
-          <h2>Weekly Attendance &amp; Salary Report</h2>
-          <p>
-            Sunday to Saturday cycle: <strong>Sunday {week.startDisplay}</strong> to{' '}
-            <strong>Saturday {week.endDisplay}</strong>
+          <h2>{translateUI("Weekly Attendance & Salary Report")}</h2>
+          <p>{translateUI("Sunday to Saturday cycle:")}<strong>{translateUI("Sunday ")}{week.startDisplay}</strong>{translateUI(" to")}{' '}
+            <strong>{translateUI("Saturday ")}{week.endDisplay}</strong>
           </p>
         </div>
         <div className="page-actions">
@@ -220,18 +220,14 @@ export default function WeeklyReportsPage() {
             onClick={handleExportPDF}
             disabled={loading || reportData.rows.length === 0}
           >
-            <Download size={15} />
-            Export PDF
-          </button>
+            <Download size={15} />{translateUI("Export PDF")}</button>
           <button
             type="button"
             className="btn btn-primary"
             onClick={handleExportExcel}
             disabled={loading || reportData.rows.length === 0}
           >
-            <FileSpreadsheet size={15} />
-            Export Excel
-          </button>
+            <FileSpreadsheet size={15} />{translateUI("Export Excel")}</button>
         </div>
       </div>
 
@@ -240,15 +236,9 @@ export default function WeeklyReportsPage() {
         <div className="card-body" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
             <button type="button" className="btn btn-secondary" onClick={goPrevWeek}>
-              <ChevronLeft size={16} />
-              Previous Week
-            </button>
-            <button type="button" className="btn btn-soft" onClick={goThisWeek}>
-              Current Week
-            </button>
-            <button type="button" className="btn btn-secondary" onClick={goNextWeek}>
-              Next Week
-              <ChevronRight size={16} />
+              <ChevronLeft size={16} />{translateUI("Previous Week")}</button>
+            <button type="button" className="btn btn-soft" onClick={goThisWeek}>{translateUI("Current Week")}</button>
+            <button type="button" className="btn btn-secondary" onClick={goNextWeek}>{translateUI("Next Week")}<ChevronRight size={16} />
             </button>
           </div>
 
@@ -258,7 +248,7 @@ export default function WeeklyReportsPage() {
               style={{ width: 'auto', minWidth: 230 }}
               value={week.startDate}
               onChange={(e) => setReferenceDate(e.target.value)}
-              aria-label="Select historical week"
+              aria-label={translateUI("Select historical week")}
             >
               {!recentWeeks.some((w) => w.startDate === week.startDate) && (
                 <option value={week.startDate}>{week.label}</option>
@@ -278,7 +268,7 @@ export default function WeeklyReportsPage() {
                 style={{ width: 'auto' }}
                 value={referenceDate}
                 onChange={(e) => setReferenceDate(e.target.value)}
-                title="Pick any date to jump to its Sunday–Saturday week"
+                title={translateUI("Pick any date to jump to its Sunday–Saturday week")}
               />
             </div>
           </div>
@@ -289,33 +279,32 @@ export default function WeeklyReportsPage() {
       <div className="stats-grid" style={{ marginBottom: 20 }}>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Total Earned (Week)</div>
+            <div className="stat-label">{translateUI("Total Earned (Week)")}</div>
             <div className="stat-value">{formatCurrency(reportData.totals.totalEarned)}</div>
             <div className="stat-sub">
-              {reportData.totals.present} P • {reportData.totals.halfDay} HD •{' '}
-              {reportData.totals.absent} A
-            </div>
+              {reportData.totals.present}{translateUI(" P • ")}{reportData.totals.halfDay}{translateUI(" HD •")}{' '}
+              {reportData.totals.absent}{translateUI("A")}</div>
           </div>
         </div>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Total Advances (Week)</div>
+            <div className="stat-label">{translateUI("Total Advances (Week)")}</div>
             <div className="stat-value">{formatCurrency(reportData.totals.weekAdvances)}</div>
-            <div className="stat-sub">Deducted from weekly balance</div>
+            <div className="stat-sub">{translateUI("Deducted from weekly balance")}</div>
           </div>
         </div>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Salary Paid (Week)</div>
+            <div className="stat-label">{translateUI("Salary Paid (Week)")}</div>
             <div className="stat-value">{formatCurrency(reportData.totals.weekPaid)}</div>
-            <div className="stat-sub">Recorded in {week.startDisplay} – {week.endDisplay}</div>
+            <div className="stat-sub">{translateUI("Recorded in ")}{week.startDisplay}{translateUI(" – ")}{week.endDisplay}</div>
           </div>
         </div>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Remaining Salary (Week)</div>
+            <div className="stat-label">{translateUI("Remaining Salary (Week)")}</div>
             <div className="stat-value">{formatCurrency(reportData.totals.remainingInWeek)}</div>
-            <div className="stat-sub">Earned − Advances − Paid</div>
+            <div className="stat-sub">{translateUI("Earned − Advances − Paid")}</div>
           </div>
         </div>
       </div>
@@ -328,10 +317,8 @@ export default function WeeklyReportsPage() {
           <div className="card" style={{ marginBottom: 22 }}>
             <div className="card-header">
               <div>
-                <h3 className="card-title">Weekly Salary Summary</h3>
-                <p className="card-subtitle">
-                  Click any labourer&apos;s name to view their complete Individual Labour Report
-                </p>
+                <h3 className="card-title">{translateUI("Weekly Salary Summary")}</h3>
+                <p className="card-subtitle">{translateUI("Click any labourer's name to view their complete Individual Labour Report")}</p>
               </div>
             </div>
             <div className="filter-bar">
@@ -340,7 +327,7 @@ export default function WeeklyReportsPage() {
                 <input
                   type="text"
                   className="form-control"
-                  placeholder="Search labourer by name, ID, or mobile..."
+                  placeholder={translateUI("Search labourer by name, ID, or mobile...")}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -350,30 +337,28 @@ export default function WeeklyReportsPage() {
                   type="checkbox"
                   checked={includeZeroActivity}
                   onChange={(e) => setIncludeZeroActivity(e.target.checked)}
-                />
-                Show active labourers with no attendance this week
-              </label>
+                />{translateUI("Show active labourers with no attendance this week")}</label>
             </div>
 
             {reportData.rows.length === 0 ? (
               <div className="empty-state">
-                <h3>No records for this week</h3>
-                <p>No attendance or transactions found between {week.startDisplay} and {week.endDisplay}.</p>
+                <h3>{translateUI("No records for this week")}</h3>
+                <p>{translateUI("No attendance or transactions found between ")}{week.startDisplay}{translateUI(" and ")}{week.endDisplay}{translateUI(".")}</p>
               </div>
             ) : (
               <div className="table-responsive">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Labour ID</th>
-                      <th>Labour Name</th>
-                      <th className="text-right">Present</th>
-                      <th className="text-right">Absent</th>
-                      <th className="text-right">Half Day</th>
-                      <th className="text-right">Total Salary</th>
-                      <th className="text-right">Advances</th>
-                      <th className="text-right">Paid</th>
-                      <th className="text-right">Remaining Salary</th>
+                      <th>{translateUI("Labour ID")}</th>
+                      <th>{translateUI("Labour Name")}</th>
+                      <th className="text-right">{translateUI("Present")}</th>
+                      <th className="text-right">{translateUI("Absent")}</th>
+                      <th className="text-right">{translateUI("Half Day")}</th>
+                      <th className="text-right">{translateUI("Total Salary")}</th>
+                      <th className="text-right">{translateUI("Advances")}</th>
+                      <th className="text-right">{translateUI("Paid")}</th>
+                      <th className="text-right">{translateUI("Remaining Salary")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -418,7 +403,7 @@ export default function WeeklyReportsPage() {
                   </tbody>
                   <tfoot>
                     <tr>
-                      <td colSpan={2}>TOTAL ({reportData.rows.length} Labourers)</td>
+                      <td colSpan={2}>{translateUI("TOTAL (")}{reportData.rows.length}{translateUI(" Labourers)")}</td>
                       <td className="text-right">{reportData.totals.present}</td>
                       <td className="text-right">{reportData.totals.absent}</td>
                       <td className="text-right">{reportData.totals.halfDay}</td>
@@ -446,22 +431,18 @@ export default function WeeklyReportsPage() {
             <div className="card">
               <div className="card-header">
                 <div>
-                  <h3 className="card-title">
-                    Daily Attendance &amp; Work Performed (Sunday – Saturday)
-                  </h3>
-                  <p className="card-subtitle">
-                    Day-by-day status, task performed, and earned amount for each labourer
-                  </p>
+                  <h3 className="card-title">{translateUI("Daily Attendance & Work Performed (Sunday – Saturday)")}</h3>
+                  <p className="card-subtitle">{translateUI("Day-by-day status, task performed, and earned amount for each labourer")}</p>
                 </div>
               </div>
               <div className="table-responsive">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Labour Name</th>
+                      <th>{translateUI("Labour Name")}</th>
                       {week.days.map((d) => (
                         <th key={d.date}>
-                          <div>{d.shortDay}</div>
+                          <div>{translateExact(d.shortDay)}</div>
                           <div style={{ fontSize: 10.5, fontWeight: 500, color: 'var(--text-muted)' }}>
                             {d.shortDisplay}
                           </div>
@@ -484,9 +465,7 @@ export default function WeeklyReportsPage() {
                           const cell = r.dailyMap[d.date];
                           if (!cell) {
                             return (
-                              <td key={d.date} style={{ color: 'var(--text-muted)' }}>
-                                —
-                              </td>
+                              <td key={d.date} style={{ color: 'var(--text-muted)' }}>{translateUI("—")}</td>
                             );
                           }
                           return (

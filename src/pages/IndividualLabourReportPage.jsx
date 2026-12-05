@@ -1,3 +1,4 @@
+import { t as translateUI } from '../utils/i18n';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
@@ -175,11 +176,9 @@ export default function IndividualLabourReportPage() {
     return (
       <div className="card">
         <div className="empty-state">
-          <h3>Labourer not found</h3>
-          <p>This labourer record may have been deleted.</p>
-          <Link to="/labourers" className="btn btn-primary" style={{ marginTop: 14 }}>
-            Back to Labour Management
-          </Link>
+          <h3>{translateUI("Labourer not found")}</h3>
+          <p>{translateUI("This labourer record may have been deleted.")}</p>
+          <Link to="/labourers" className="btn btn-primary" style={{ marginTop: 14 }}>{translateUI("Back to Labour Management")}</Link>
         </div>
       </div>
     );
@@ -218,9 +217,7 @@ export default function IndividualLabourReportPage() {
         <div className="page-header-text">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <Link to="/labourers" className="btn btn-sm btn-secondary">
-              <ArrowLeft size={15} />
-              Back
-            </Link>
+              <ArrowLeft size={15} />{translateUI("Back")}</Link>
             <h2>
               {labourer.name}{' '}
               <span className="badge badge-gray" style={{ verticalAlign: 'middle' }}>
@@ -229,19 +226,13 @@ export default function IndividualLabourReportPage() {
             </h2>
             <LabourStatusBadge status={labourer.status} />
           </div>
-          <p style={{ marginTop: 8 }}>
-            Complete attendance, work history, weekly &amp; monthly reports, payments, and advances
-          </p>
+          <p style={{ marginTop: 8 }}>{translateUI("Complete attendance, work history, weekly & monthly reports, payments, and advances")}</p>
         </div>
         <div className="page-actions">
           <button type="button" className="btn btn-secondary" onClick={handleExportPDF}>
-            <Download size={15} />
-            Export PDF
-          </button>
+            <Download size={15} />{translateUI("Export PDF")}</button>
           <button type="button" className="btn btn-primary" onClick={handleExportExcel}>
-            <FileSpreadsheet size={15} />
-            Export Excel
-          </button>
+            <FileSpreadsheet size={15} />{translateUI("Export Excel")}</button>
         </div>
       </div>
 
@@ -249,28 +240,27 @@ export default function IndividualLabourReportPage() {
       <div className="card" style={{ marginBottom: 20 }}>
         <div className="card-body" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
           <div>
-            <div className="stat-label">Mobile Number</div>
+            <div className="stat-label">{translateUI("Mobile Number")}</div>
             <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
               <Phone size={15} color="var(--green-700)" />
               {labourer.mobile}
             </div>
           </div>
           <div>
-            <div className="stat-label">Registered Daily Salary</div>
+            <div className="stat-label">{translateUI("Registered Daily Salary")}</div>
             <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, color: 'var(--green-800)' }}>
               <IndianRupee size={15} />
-              {formatCurrency(labourer.daily_salary)} / day
-            </div>
+              {formatCurrency(labourer.daily_salary)}{translateUI("/ day")}</div>
           </div>
           <div>
-            <div className="stat-label">Joining Date</div>
+            <div className="stat-label">{translateUI("Joining Date")}</div>
             <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
               <Calendar size={15} color="var(--green-700)" />
               {formatDisplayDate(labourer.joining_date)}
             </div>
           </div>
           <div>
-            <div className="stat-label">Address</div>
+            <div className="stat-label">{translateUI("Address")}</div>
             <div style={{ fontWeight: 500, display: 'flex', alignItems: 'center', gap: 6, color: 'var(--text-secondary)' }}>
               <MapPin size={15} color="var(--green-700)" style={{ flexShrink: 0 }} />
               {labourer.address || 'Not provided'}
@@ -283,30 +273,29 @@ export default function IndividualLabourReportPage() {
       <div className="stats-grid" style={{ marginBottom: 22 }}>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Total Salary Earned</div>
+            <div className="stat-label">{translateUI("Total Salary Earned")}</div>
             <div className="stat-value">{formatCurrency(ledger.totalEarned)}</div>
             <div className="stat-sub">
-              {ledger.present} Present • {ledger.halfDay} Half Day • {ledger.absent} Absent
-            </div>
+              {ledger.present}{translateUI(" Present • ")}{ledger.halfDay}{translateUI(" Half Day • ")}{ledger.absent}{translateUI("Absent")}</div>
           </div>
         </div>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Total Salary Paid</div>
+            <div className="stat-label">{translateUI("Total Salary Paid")}</div>
             <div className="stat-value">{formatCurrency(ledger.totalPaid)}</div>
-            <div className="stat-sub">{payments.length} payment entries</div>
+            <div className="stat-sub">{payments.length}{translateUI(" payment entries")}</div>
           </div>
         </div>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Total Advances</div>
+            <div className="stat-label">{translateUI("Total Advances")}</div>
             <div className="stat-value">{formatCurrency(ledger.totalAdvances)}</div>
-            <div className="stat-sub">{advances.length} advance entries</div>
+            <div className="stat-sub">{advances.length}{translateUI(" advance entries")}</div>
           </div>
         </div>
         <div className="stat-card">
           <div>
-            <div className="stat-label">Pending / Remaining Salary</div>
+            <div className="stat-label">{translateUI("Pending / Remaining Salary")}</div>
             <div
               className="stat-value"
               style={{
@@ -315,7 +304,7 @@ export default function IndividualLabourReportPage() {
             >
               {formatCurrency(ledger.remainingSalary)}
             </div>
-            <div className="stat-sub">Earned − Advances − Paid</div>
+            <div className="stat-sub">{translateUI("Earned − Advances − Paid")}</div>
           </div>
         </div>
       </div>
@@ -327,51 +316,41 @@ export default function IndividualLabourReportPage() {
             type="button"
             className={`tab-btn ${activeTab === 'attendance' ? 'active' : ''}`}
             onClick={() => setActiveTab('attendance')}
-          >
-            Daily Attendance &amp; Work History ({attendance.length})
-          </button>
+          >{translateUI("Daily Attendance & Work History (")}{attendance.length}{translateUI(")")}</button>
           <button
             type="button"
             className={`tab-btn ${activeTab === 'weekly' ? 'active' : ''}`}
             onClick={() => setActiveTab('weekly')}
-          >
-            Weekly Salary Reports ({weeklyHistory.length})
-          </button>
+          >{translateUI("Weekly Salary Reports (")}{weeklyHistory.length}{translateUI(")")}</button>
           <button
             type="button"
             className={`tab-btn ${activeTab === 'monthly' ? 'active' : ''}`}
             onClick={() => setActiveTab('monthly')}
-          >
-            Monthly Summary ({monthlySummary.length})
-          </button>
+          >{translateUI("Monthly Summary (")}{monthlySummary.length}{translateUI(")")}</button>
           <button
             type="button"
             className={`tab-btn ${activeTab === 'payments' ? 'active' : ''}`}
             onClick={() => setActiveTab('payments')}
-          >
-            Salary Payments ({payments.length})
-          </button>
+          >{translateUI("Salary Payments (")}{payments.length}{translateUI(")")}</button>
           <button
             type="button"
             className={`tab-btn ${activeTab === 'advances' ? 'active' : ''}`}
             onClick={() => setActiveTab('advances')}
-          >
-            Advance History ({advances.length})
-          </button>
+          >{translateUI("Advance History (")}{advances.length}{translateUI(")")}</button>
         </div>
 
         {activeTab === 'attendance' && (
           <div>
             {monthlySummary.length > 0 && (
               <div className="filter-bar">
-                <span className="form-label" style={{ margin: 0 }}>Filter Month:</span>
+                <span className="form-label" style={{ margin: 0 }}>{translateUI("Filter Month:")}</span>
                 <select
                   className="form-control"
                   style={{ width: 'auto', minWidth: 180 }}
                   value={monthFilter}
                   onChange={(e) => setMonthFilter(e.target.value)}
                 >
-                  <option value="All">All Months</option>
+                  <option value="All">{translateUI("All Months")}</option>
                   {monthlySummary.map((m) => (
                     <option key={m.month} value={m.month}>
                       {formatMonthYear(m.month)}
@@ -382,20 +361,20 @@ export default function IndividualLabourReportPage() {
             )}
             {filteredAttendance.length === 0 ? (
               <div className="empty-state">
-                <h3>No attendance history found</h3>
-                <p>Attendance records for this labourer will appear here.</p>
+                <h3>{translateUI("No attendance history found")}</h3>
+                <p>{translateUI("Attendance records for this labourer will appear here.")}</p>
               </div>
             ) : (
               <div className="table-responsive">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Date</th>
-                      <th>Status</th>
-                      <th>Work Performed</th>
-                      <th className="text-right">Daily Rate</th>
-                      <th className="text-right">Earned Salary</th>
-                      <th>Notes</th>
+                      <th>{translateUI("Date")}</th>
+                      <th>{translateUI("Status")}</th>
+                      <th>{translateUI("Work Performed")}</th>
+                      <th className="text-right">{translateUI("Daily Rate")}</th>
+                      <th className="text-right">{translateUI("Earned Salary")}</th>
+                      <th>{translateUI("Notes")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -426,22 +405,22 @@ export default function IndividualLabourReportPage() {
           <div>
             {weeklyHistory.length === 0 ? (
               <div className="empty-state">
-                <h3>No weekly records yet</h3>
-                <p>Weekly summaries (Sunday to Saturday) will appear once activity is logged.</p>
+                <h3>{translateUI("No weekly records yet")}</h3>
+                <p>{translateUI("Weekly summaries (Sunday to Saturday) will appear once activity is logged.")}</p>
               </div>
             ) : (
               <div className="table-responsive">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Week (Sun – Sat)</th>
-                      <th className="text-right">Present</th>
-                      <th className="text-right">Absent</th>
-                      <th className="text-right">Half Day</th>
-                      <th className="text-right">Earned</th>
-                      <th className="text-right">Advances</th>
-                      <th className="text-right">Paid</th>
-                      <th className="text-right">Remaining</th>
+                      <th>{translateUI("Week (Sun – Sat)")}</th>
+                      <th className="text-right">{translateUI("Present")}</th>
+                      <th className="text-right">{translateUI("Absent")}</th>
+                      <th className="text-right">{translateUI("Half Day")}</th>
+                      <th className="text-right">{translateUI("Earned")}</th>
+                      <th className="text-right">{translateUI("Advances")}</th>
+                      <th className="text-right">{translateUI("Paid")}</th>
+                      <th className="text-right">{translateUI("Remaining")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -449,7 +428,7 @@ export default function IndividualLabourReportPage() {
                       <tr key={w.startDate}>
                         <td>
                           <strong>
-                            {w.startDisplay} – {w.endDisplay}
+                            {w.startDisplay}{translateUI(" – ")}{w.endDisplay}
                           </strong>
                         </td>
                         <td className="text-right">{w.present}</td>
@@ -476,18 +455,18 @@ export default function IndividualLabourReportPage() {
           <div>
             {monthlySummary.length === 0 ? (
               <div className="empty-state">
-                <h3>No monthly attendance data</h3>
+                <h3>{translateUI("No monthly attendance data")}</h3>
               </div>
             ) : (
               <div className="table-responsive">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Month</th>
-                      <th className="text-right">Present Days</th>
-                      <th className="text-right">Half Days</th>
-                      <th className="text-right">Absent Days</th>
-                      <th className="text-right">Total Salary Earned</th>
+                      <th>{translateUI("Month")}</th>
+                      <th className="text-right">{translateUI("Present Days")}</th>
+                      <th className="text-right">{translateUI("Half Days")}</th>
+                      <th className="text-right">{translateUI("Absent Days")}</th>
+                      <th className="text-right">{translateUI("Total Salary Earned")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -515,17 +494,17 @@ export default function IndividualLabourReportPage() {
           <div>
             {payments.length === 0 ? (
               <div className="empty-state">
-                <h3>No salary payments recorded</h3>
+                <h3>{translateUI("No salary payments recorded")}</h3>
               </div>
             ) : (
               <div className="table-responsive">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Payment Date</th>
-                      <th>Method</th>
-                      <th className="text-right">Amount</th>
-                      <th>Notes</th>
+                      <th>{translateUI("Payment Date")}</th>
+                      <th>{translateUI("Method")}</th>
+                      <th className="text-right">{translateUI("Amount")}</th>
+                      <th>{translateUI("Notes")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -552,17 +531,17 @@ export default function IndividualLabourReportPage() {
           <div>
             {advances.length === 0 ? (
               <div className="empty-state">
-                <h3>No advances given</h3>
+                <h3>{translateUI("No advances given")}</h3>
               </div>
             ) : (
               <div className="table-responsive">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Advance Date</th>
-                      <th>Method</th>
-                      <th className="text-right">Amount</th>
-                      <th>Notes</th>
+                      <th>{translateUI("Advance Date")}</th>
+                      <th>{translateUI("Method")}</th>
+                      <th className="text-right">{translateUI("Amount")}</th>
+                      <th>{translateUI("Notes")}</th>
                     </tr>
                   </thead>
                   <tbody>
